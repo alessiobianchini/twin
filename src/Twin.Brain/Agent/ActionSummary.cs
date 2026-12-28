@@ -6,8 +6,6 @@ namespace Twin.Brain.Agent;
 /// <summary>What a confirmation card shows: the thing being changed in words, not the tool's raw JSON.</summary>
 public static class ActionSummary
 {
-    private const int MaxValue = 300;
-
     public static async Task<string> DescribeAsync(
         string tool,
         IReadOnlyDictionary<string, JsonElement> input,
@@ -42,9 +40,7 @@ public static class ActionSummary
         return lines.ToString();
     }
 
-    private static string Value(JsonElement value)
-    {
-        var text = value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : value.GetRawText();
-        return text.Length <= MaxValue ? text : text[..(MaxValue - 1)] + "…";
-    }
+    // Never shortened: a value the user cannot see in full is a value they approve blind (an email body, for one).
+    private static string Value(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : value.GetRawText();
 }

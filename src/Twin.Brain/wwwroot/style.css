@@ -110,7 +110,7 @@ input.narrow { width: 7.5em; }
 .action { align-self: flex-start; max-width: min(760px, 88%); padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,79,216,.45);
   background: linear-gradient(135deg, rgba(255,79,216,.1), rgba(14,19,32,.7)); animation: rise .25s ease-out; }
 .action h4 { margin: 0 0 6px; font: 600 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--magenta); }
-.action pre { margin: 0 0 12px; font: 12px/1.45 var(--mono); color: var(--mist); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; }
+.action pre { margin: 0 0 12px; font: 12px/1.45 var(--mono); color: var(--mist); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; }
 .action pre.plain { font: 15px/1.5 var(--font); color: var(--mist); }
 .action .row { gap: 8px; }
 .action.done { opacity: .55; border-color: var(--graphite); }

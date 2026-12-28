@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Twin.Brain.Agent;
+using Twin.Contracts;
 
 namespace Twin.Brain.Tests;
 
@@ -43,10 +44,20 @@ public class ActionSummaryTests
     }
 
     [Fact]
-    public async Task Long_values_are_cut()
+    public async Task Long_values_are_shown_in_full_so_the_user_approves_what_is_sent()
     {
-        var text = await ActionSummary.DescribeAsync("send_email", Input(new { body = new string('x', 5000) }), _ => Task.FromResult<string?>(null));
+        var body = new string('x', 5000) + "END";
 
-        Assert.True(text.Length < 400);
+        var text = await ActionSummary.DescribeAsync("send_email", Input(new { to = "marco@example.com", subject = "Ciao", body }), _ => Task.FromResult<string?>(null));
+
+        Assert.Equal($"to: marco@example.com\nsubject: Ciao\nbody: {body}", text);
+    }
+
+    [Fact]
+    public void Terminal_text_drops_control_characters_but_keeps_newlines_and_tabs()
+    {
+        var text = TerminalText.Sanitize("a\u001b[2Jb\r\nc\td\u0007\u009be\u007f");
+
+        Assert.Equal("a[2Jb\nc\tde", text);
     }
 }
