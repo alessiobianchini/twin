@@ -67,6 +67,15 @@ public class TelegramProtocolTests
     }
 
     [Fact]
+    public void A_surrogate_pair_is_never_split_between_messages()
+    {
+        var chunks = TelegramProtocol.SplitMessage("ab😀cd", maxLength: 3);
+
+        Assert.All(chunks, c => Assert.False(char.IsHighSurrogate(c[^1]) || char.IsLowSurrogate(c[0])));
+        Assert.Equal("ab😀cd", string.Concat(chunks));
+    }
+
+    [Fact]
     public void Blank_text_produces_no_messages() =>
         Assert.Empty(TelegramProtocol.SplitMessage("  \n "));
 }

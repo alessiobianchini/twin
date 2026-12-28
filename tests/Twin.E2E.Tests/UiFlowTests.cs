@@ -78,6 +78,56 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
     });
 
     [E2EFact]
+    public Task A_long_email_is_shown_whole_and_the_buttons_stay_in_view() => RunAsync("long-email", async page =>
+    {
+        var body = string.Join("\n", Enumerable.Range(1, 200).Select(i => $"Line {i} of the email.")) + "\nLAST LINE <b>not bold</b>";
+        var turn = new
+        {
+            conversationId = Guid.NewGuid(), reply = "Shall I send it?",
+            pendingActions = new[] { new { id = Guid.NewGuid(), tool = "send_email", inputJson = "{}", summary = "to: marta@example.com\nbody: " + body } },
+        };
+        await page.RouteAsync("**/api/chat/stream", route => route.FulfillAsync(new RouteFulfillOptions
+        {
+            ContentType = "text/event-stream", Body = "event: done\ndata: " + System.Text.Json.JsonSerializer.Serialize(turn) + "\n\n",
+        }));
+        await SignInAsync(page);
+
+        await page.Locator("#input").FillAsync("Write to Marta");
+        await page.Locator("#send").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#log .action pre")).ToContainTextAsync("LAST LINE <b>not bold</b>");
+        await Assertions.Expect(page.Locator("#log .action .btn.primary")).ToBeInViewportAsync();
+    });
+
+    [E2EFact]
+    public Task Sent_mail_is_offered_for_import_only_with_a_linked_account() => RunAsync("mail-import", async page =>
+    {
+        await SignInAsync(page);
+        await page.Locator("button.nav[data-view=import]").ClickAsync();
+        await Assertions.Expect(page.Locator("#profiles-form")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#mail-form")).ToBeHiddenAsync();
+
+        await page.RouteAsync("**/api/accounts", route => route.FulfillAsync(new RouteFulfillOptions
+        {
+            ContentType = "application/json", Body = """{"available":true,"accounts":[{"name":"personal","provider":"google","username":"luca@example.com"}]}""",
+        }));
+        string? sent = null;
+        await page.RouteAsync("**/api/memory/import-mail", route =>
+        {
+            sent = route.Request.PostData;
+            return route.FulfillAsync(new RouteFulfillOptions { Status = 422, ContentType = "application/problem+json", Body = """{"detail":"No sent emails were found in that range."}""" });
+        });
+        await page.Locator("button.nav[data-view=chat]").ClickAsync();
+        await page.Locator("button.nav[data-view=import]").ClickAsync();
+        await page.Locator("#mail-from").FillAsync("2026-01-01");
+        await page.Locator("#mail-to").FillAsync("2026-03-31");
+        await page.Locator("#mail-go").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#toast")).ToContainTextAsync("No sent emails were found");
+        Assert.Equal("""{"account":"personal","from":"2026-01-01","to":"2026-03-31","max":50}""", sent);
+    }, ignoreConsole: text => text.Contains("422")); // the browser logs the refused request itself
+
+    [E2EFact]
     public Task Linking_a_google_account_says_so_when_the_accounts_server_is_down() => RunAsync("accounts", async page =>
     {
         await SignInAsync(page);

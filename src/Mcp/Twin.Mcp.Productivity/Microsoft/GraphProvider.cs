@@ -7,8 +7,9 @@ namespace Twin.Mcp.Productivity.Microsoft;
 /// <summary>Microsoft 365 / Outlook.com account through Microsoft Graph (delegated permissions).</summary>
 public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvider
 {
-    // Ask Graph for UTC so every DateTimeTimeZone value can be parsed the same way.
     private const int MaxPageSize = 50;
+
+    // Ask Graph for UTC so every DateTimeTimeZone value can be parsed the same way.
     private const string PreferUtc = "outlook.timezone=\"UTC\"";
 
     public async Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken)

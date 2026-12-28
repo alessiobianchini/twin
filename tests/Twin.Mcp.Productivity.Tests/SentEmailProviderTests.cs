@@ -80,6 +80,18 @@ public class SentEmailProviderTests
     }
 
     [Fact]
+    public async Task Gmail_mail_without_plain_text_gives_no_text_because_the_preview_may_hold_other_peoples_words()
+    {
+        var server = new FakeServer(request => request.RequestUri!.AbsolutePath.EndsWith("/messages", StringComparison.Ordinal)
+            ? """{"messages":[{"id":"m1"}]}"""
+            : """{"id":"m1","internalDate":"1796000000000","snippet":"Ok. On Mon Jane wrote: my sister is ill","payload":{"mimeType":"text/html","body":{"data":"PGI-eDwvYj4"}}}""");
+
+        var mails = await Gmail(server).ListSentEmailsAsync(From, To, 10, CancellationToken.None);
+
+        Assert.Equal("", Assert.Single(mails).Body);
+    }
+
+    [Fact]
     public async Task Gmail_page_size_never_exceeds_the_api_limit()
     {
         var server = new FakeServer(_ => "{}");

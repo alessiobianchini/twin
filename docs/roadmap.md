@@ -38,7 +38,6 @@ These parts are built and covered by automated tests, but not yet proven with re
 
 - Streaming replies with Claude (they stream with a local model today)
 - Text recognition (OCR) for scanned PDFs
-- Persona suggestions in the user's language: the lines learned from a chat are written in Italian today
 
 ## Later
 

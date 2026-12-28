@@ -24,10 +24,10 @@ public static partial class MailQuoteStripper
     [GeneratedRegex(@"(\b(wrote|ha scritto|escribió|a écrit|escreveu)\s*:|\bschrieb\b[^:]{0,150}:)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AttributionEnd();
 
-    [GeneratedRegex(@"^\s*(From|Da|De|Von)\s*:\s*\S", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\s*\**(From|Da|De|Von)\s*:\**\s*\S", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HeaderFrom();
 
-    [GeneratedRegex(@"^\s*(Sent|Date|Inviato|Data|Enviado|Envoyé|Gesendet|Datum|Fecha)\s*:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\s*\**(Sent|Date|Inviato|Data|Enviado|Envoyé|Gesendet|Datum|Fecha)\s*:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HeaderDate();
 
     [GeneratedRegex(@"^\s*(sent from my|inviato da|enviado desde|envoyé de|gesendet von)\s.{0,60}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -260,6 +260,10 @@ public static class MailImportEndpoint
         {
             // The tool explains what is wrong (unknown account, no account linked): show it as is.
             return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Results.Problem("Reading the mailbox took too long: choose a shorter range or fewer messages.", statusCode: StatusCodes.Status504GatewayTimeout);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

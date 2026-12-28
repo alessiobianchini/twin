@@ -191,7 +191,7 @@
   "import.skipped": "{n} Abschnitte übersprungen (siehe Brain-Protokoll)",
   "import.nothing": "Import abgeschlossen, aber es wurde kein Fakt vorgeschlagen: nichts Dauerhaftes gefunden, oder alles war schon bekannt",
   "mail.title": "Aus gesendeten E-Mails",
-  "mail.lead": "Twin liest nur die E-Mails, die Sie gesendet haben, aus einem verknüpften Konto und im gewählten Zeitraum. Zitierte Antworten, Weiterleitungen und Signaturen werden entfernt, das lokale Modell schlägt Fakten vor, und nichts wird gespeichert, bevor Sie es annehmen.",
+  "mail.lead": "Twin liest nur die E-Mails, die du gesendet hast, aus einem verknüpften Konto und im gewählten Zeitraum. Zitierte Antworten, Weiterleitungen und Signaturen werden entfernt, das lokale Modell schlägt Fakten vor, und nichts wird gespeichert, bevor du es annimmst.",
   "mail.account": "Konto",
   "mail.from": "Von",
   "mail.to": "Bis",

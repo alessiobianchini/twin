@@ -103,6 +103,19 @@ public class MailImportEndpointTests
     }
 
     [PostgresFact]
+    public async Task A_mailbox_that_takes_too_long_is_a_504_and_leaves_no_job()
+    {
+        var (db, context, queue) = await OpenAsync();
+        await using var _ = db;
+        await using var __ = context;
+
+        var result = await MailImportEndpoint.StartAsync(Valid, new FakeTool(_ => throw new TaskCanceledException()), new ImportChannel(), queue, new ImportProgressTracker(), NullLogger.Instance, default);
+
+        Assert.Equal(504, Read(result).Status);
+        Assert.Equal(0, await context.ImportJobs.CountAsync());
+    }
+
+    [PostgresFact]
     public async Task An_error_the_tool_explains_is_shown_as_a_conflict()
     {
         var (db, context, queue) = await OpenAsync();

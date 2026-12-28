@@ -49,6 +49,7 @@ public class MailQuoteStripperTests
     [InlineData("De: Ana <ana@example.com>\nEnviado: lunes, 2 de marzo de 2026 10:00\nPara: Yo\nAsunto: Diapositivas")]
     [InlineData("De : Luc <luc@example.com>\nEnvoyé : lundi 2 mars 2026 10:00\nÀ : Moi\nObjet : Diapositives")]
     [InlineData("Von: Max <max@example.com>\nGesendet: Montag, 2. März 2026 10:00\nAn: Ich\nBetreff: Folien")]
+    [InlineData("*From:* Jane Doe <jane@example.com>\n*Sent:* Monday, March 2, 2026 10:00 AM\n*To:* Me <me@example.com>")]
     public void An_outlook_style_header_block_cuts_everything_after_it(string header)
     {
         var body = $"Confermo.\n\n{header}\n\nTesto citato di un altro.";

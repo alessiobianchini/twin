@@ -68,47 +68,38 @@ public sealed partial record WritingStyle(
             habits);
     }
 
-    /// <summary>Lines for the Voice section, in Italian like the rest of the profile. Each states a measured habit.</summary>
-    public IReadOnlyList<string> ProposeLines()
+    /// <summary>Lines for the Voice section, in the user's language (English until one is chosen). Each states a measured habit.</summary>
+    public IReadOnlyList<string> ProposeLines(string? language)
     {
+        var text = PersonaText.For(language);
         var lines = new List<string>();
+        string Fill(string template, params object[] args) => string.Format(CultureInfo.InvariantCulture, template, args);
         var pct = (double share) => ((int)Math.Round(share * 100)).ToString(CultureInfo.InvariantCulture) + "%";
         var median = MedianWords.ToString("0.#", CultureInfo.InvariantCulture);
+        var medianWords = Fill(MedianWords == 1 ? text.OneWord : text.ManyWords, median);
 
-        if (MedianWords <= ShortWords && ShortShare >= 0.6)
-        {
-            lines.Add($"In chat scrive messaggi brevi: mediana di {median} parole, {pct(ShortShare)} dei messaggi sotto le {ShortWords + 1} parole. Preferisce più messaggi corti a un paragrafo.");
-        }
-        else
-        {
-            lines.Add($"In chat scrive messaggi di lunghezza media o lunga: mediana di {median} parole, solo {pct(ShortShare)} sotto le {ShortWords + 1}.");
-        }
+        lines.Add(Fill(MedianWords <= ShortWords && ShortShare >= 0.6 ? text.ShortMessages : text.LongMessages, medianWords, pct(ShortShare), ShortWords + 1));
 
-        lines.Add(PeriodShare < 0.05
-            ? "Quasi mai chiude il messaggio con il punto."
-            : $"Chiude con il punto circa un messaggio su {Math.Max(1, (int)Math.Round(1 / PeriodShare))}.");
+        var periodEvery = Math.Max(1, (int)Math.Round(1 / PeriodShare));
+        lines.Add(PeriodShare < 0.05 ? text.PeriodNever : periodEvery == 1 ? text.PeriodAlways : Fill(text.PeriodSome, periodEvery));
 
-        lines.Add(ExclamationShare < 0.05
-            ? "Il punto esclamativo è raro."
-            : $"Il punto esclamativo è frequente ({pct(ExclamationShare)} dei messaggi finisce con '!').");
+        lines.Add(ExclamationShare < 0.05 ? text.ExclamationRare : Fill(text.ExclamationOften, pct(ExclamationShare)));
 
         if (QuestionShare >= 0.1)
         {
-            lines.Add($"Fa spesso domande dirette e brevi ({pct(QuestionShare)} dei messaggi finisce con '?').");
+            lines.Add(Fill(text.Questions, pct(QuestionShare)));
         }
 
-        lines.Add(EmojiShare < 0.03
-            ? "Quasi non usa emoji."
-            : $"Emoji in circa {pct(EmojiShare)} dei messaggi, soprattutto {string.Join(" ", TopEmoji)}.");
+        lines.Add(EmojiShare < 0.03 ? text.EmojiRare : Fill(text.Emoji, pct(EmojiShare), string.Join(" ", TopEmoji)));
 
         if (LowercaseStartShare >= 0.5)
         {
-            lines.Add($"Spesso comincia il messaggio in minuscolo ({pct(LowercaseStartShare)}).");
+            lines.Add(Fill(text.LowercaseStart, pct(LowercaseStartShare)));
         }
 
         if (Habits.Count > 0)
         {
-            lines.Add("Espressioni ricorrenti: " + string.Join(", ", Habits.Select(h => $"\"{h}\"")) + ".");
+            lines.Add(Fill(text.Habits, string.Join(", ", Habits.Select(h => $"\"{h}\""))));
         }
 
         return lines;

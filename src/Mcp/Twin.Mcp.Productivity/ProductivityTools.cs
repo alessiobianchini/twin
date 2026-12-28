@@ -19,7 +19,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
     private const int MaxEmails = 50;
     public const int MaxSentEmails = 200;
     public const int MaxSentBodyChars = 20_000;
-    private static readonly TimeSpan SentEmailsTimeout = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan SentEmailsTimeout = TimeSpan.FromSeconds(90); // under the 100 seconds the Brain's HTTP client waits
     private const string DateFormat = "yyyy-MM-dd";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

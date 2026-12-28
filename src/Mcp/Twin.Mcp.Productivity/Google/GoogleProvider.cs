@@ -97,7 +97,8 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
                 var get = gmail.Users.Messages.Get("me", item.Id);
                 get.Format = UsersResource.MessagesResource.GetRequest.FormatEnum.Full;
                 var message = await get.ExecuteAsync(cancellationToken);
-                result.Add(new SentEmail(message.Id, Received(message), Header(message, "Subject"), GoogleMime.ExtractPlainText(message.Payload) ?? message.Snippet ?? ""));
+                // Never the preview: it runs the user's words and the quoted ones together, and nothing could tell them apart.
+                result.Add(new SentEmail(message.Id, Received(message), Header(message, "Subject"), GoogleMime.ExtractPlainText(message.Payload) ?? ""));
             }
 
             pageToken = page.NextPageToken;
