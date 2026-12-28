@@ -27,7 +27,7 @@ public sealed class PostgresFactAttribute : FactAttribute
     }
 }
 
-/// <summary>A throwaway database on the test server, migrated like production.</summary>
+/// <summary>A <see cref="PostgresFactAttribute"/> with several cases.</summary>
 public sealed class PostgresTheoryAttribute : TheoryAttribute
 {
     public PostgresTheoryAttribute()
@@ -39,6 +39,7 @@ public sealed class PostgresTheoryAttribute : TheoryAttribute
     }
 }
 
+/// <summary>A throwaway database on the test server, migrated like production.</summary>
 public sealed class TestDatabase : IAsyncDisposable
 {
     private readonly string _admin = Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable)!;
