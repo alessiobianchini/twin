@@ -13,7 +13,7 @@ Where Twin is and what comes next. Work is tracked as [issues](https://github.co
 
 ## Working today
 
-- **Core:** agent loop on Claude or a local model, tool policy with confirmations, audit log, streaming replies (local model), status and health alerts.
+- **Core:** agent loop on Claude or a local model, tool policy with confirmations, audit log, streaming replies (local model and Claude; Claude is tested against a stub, not a real key), status and health alerts.
 - **Memory:** facts with provenance, expiry and history; review queue; duplicates; past conversations; documents (Markdown, text, Word, PDF).
 - **Import:** pasted text, chat exports (Claude, ChatGPT, Telegram, WhatsApp), public profile pages, sent mail (Gmail and Microsoft, scope and caps; tested with fakes only).
 - **Persona:** versioned profile, interview, style learned from a chat, corrections, Twin test.
@@ -36,7 +36,6 @@ These parts are built and covered by automated tests, but not yet proven with re
 
 ## Then
 
-- Streaming replies with Claude (they stream with a local model today)
 - Text recognition (OCR) for scanned PDFs
 
 ## Later

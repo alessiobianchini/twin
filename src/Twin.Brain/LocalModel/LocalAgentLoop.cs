@@ -28,7 +28,8 @@ public static class LocalAgentLoop
         int maxIterations,
         int maxTokens,
         CancellationToken cancellationToken,
-        Func<string, Task>? onText = null)
+        Func<string, Task>? onText = null,
+        string noAnswerReply = "I have no answer to give you.")
     {
         List<ChatMessage> messages = [new(ChatRole.System, system), .. history];
         var options = new ChatOptions
@@ -68,7 +69,7 @@ public static class LocalAgentLoop
 
             if (calls.Count == 0)
             {
-                return new LocalTurnResult(text.Length > 0 ? text : "Non ho una risposta da darti.", stored);
+                return new LocalTurnResult(text.Length > 0 ? text : noAnswerReply, stored);
             }
 
             messages.AddRange(response.Messages);
