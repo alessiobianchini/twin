@@ -163,10 +163,11 @@ public sealed class PersonaCorrectionStore(TwinDbContext db, PersonaStore person
         var counts = (await db.PersonaCorrections.AsNoTracking().Select(c => c.Kinds).ToListAsync(cancellationToken))
             .SelectMany(k => k).GroupBy(k => k).ToDictionary(g => g.Key, g => g.Count());
 
+        var language = await Twin.Brain.Settings.LanguageSetting.GetAsync(db, cancellationToken);
         var added = 0;
         foreach (var (kind, count) in counts.Where(kv => kv.Value >= MinCorrectionsForSuggestion && !known.Contains(kv.Key)))
         {
-            if (CorrectionPatterns.LineFor(kind) is not { } line)
+            if (CorrectionPatterns.LineFor(kind, language) is not { } line)
             {
                 continue;
             }

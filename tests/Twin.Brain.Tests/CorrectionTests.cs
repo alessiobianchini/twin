@@ -60,12 +60,39 @@ public class CorrectionPatternTests
     [InlineData("drop-word:certamente")]
     public void Every_kind_has_a_valid_persona_line(string kind)
     {
-        var (section, text) = CorrectionPatterns.LineFor(kind)!.Value;
-        Assert.Null(PersonaProfile.CheckEntry(section, new PersonaEntry(text)));
+        foreach (var language in new[] { "en", "it", "es", "fr", "de" })
+        {
+            var (section, text) = CorrectionPatterns.LineFor(kind, language)!.Value;
+            Assert.Null(PersonaProfile.CheckEntry(section, new PersonaEntry(text)));
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "Removes emoji from drafts.")]
+    [InlineData("it", "Toglie le emoji dalle bozze.")]
+    [InlineData("es", "Quita los emojis de los borradores.")]
+    [InlineData("fr", "Retire les emojis des brouillons.")]
+    [InlineData("de", "Entfernt Emojis aus Entwürfen.")]
+    public void The_line_follows_the_language_and_the_section_does_not(string language, string expected)
+    {
+        var (section, text) = CorrectionPatterns.LineFor("drop-emoji", language)!.Value;
+
+        Assert.Equal("voice", section);
+        Assert.Equal(expected, text);
+        Assert.Equal(CorrectionPatterns.LineFor("drop-emoji", "en")!.Value, CorrectionPatterns.LineFor("drop-emoji", null)!.Value);
     }
 
     [Fact]
-    public void An_unknown_kind_has_no_line() => Assert.Null(CorrectionPatterns.LineFor("nonsense"));
+    public void A_named_word_is_quoted_in_every_language()
+    {
+        foreach (var language in new[] { "en", "it", "es", "fr", "de" })
+        {
+            Assert.Contains("\"certamente\"", CorrectionPatterns.LineFor("drop-word:certamente", language)!.Value.Text);
+        }
+    }
+
+    [Fact]
+    public void An_unknown_kind_has_no_line() => Assert.Null(CorrectionPatterns.LineFor("nonsense", "en"));
 }
 
 public class CorrectionStoreTests
@@ -131,6 +158,47 @@ public class CorrectionStoreTests
         Assert.Contains(active.Profile.VoiceEntries, e => e.Text == suggestion.Text);
         Assert.Contains("suggestion", active.Note);
         Assert.Empty(await store.PendingAsync(default));
+    }
+
+    [PostgresFact]
+    public async Task A_suggestion_is_written_in_the_chosen_language_and_English_until_one_is_chosen()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var db = database.NewContext();
+        var (store, _) = Stores(db);
+        await RecordTimesAsync(store, 3);
+        Assert.Equal("Does not end messages with a full stop: removes it from drafts.", Assert.Single(await store.PendingAsync(default)).Text);
+        await store.ForgetAsync(default);
+
+        await Twin.Brain.Settings.LanguageSetting.SetAsync(db, "de", default);
+        await RecordTimesAsync(store, 3);
+
+        Assert.Equal("Beendet Nachrichten nicht mit einem Punkt: entfernt ihn aus Entwürfen.", Assert.Single(await store.PendingAsync(default)).Text);
+    }
+
+    [PostgresFact]
+    public async Task Changing_language_does_not_bring_back_a_rejected_suggestion_and_accepting_still_works()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var db = database.NewContext();
+        var (store, persona) = Stores(db);
+        await Twin.Brain.Settings.LanguageSetting.SetAsync(db, "it", default);
+        await RecordTimesAsync(store, 3);
+        var rejected = Assert.Single(await store.PendingAsync(default));
+        Assert.True(await store.RejectAsync(rejected.Id, default));
+
+        await Twin.Brain.Settings.LanguageSetting.SetAsync(db, "fr", default);
+        await RecordTimesAsync(store, 3);
+        Assert.Empty(await store.PendingAsync(default));
+
+        // A line proposed before the change keeps its text and is accepted as it is.
+        await store.ForgetAsync(default);
+        await Twin.Brain.Settings.LanguageSetting.SetAsync(db, "es", default);
+        await RecordTimesAsync(store, 3);
+        var pending = Assert.Single(await store.PendingAsync(default));
+        await Twin.Brain.Settings.LanguageSetting.SetAsync(db, "en", default);
+        Assert.NotNull(await store.AcceptAsync(pending.Id, null, default));
+        Assert.Contains((await persona.GetActiveAsync(default))!.Profile.VoiceEntries, e => e.Text == pending.Text);
     }
 
     [PostgresFact]

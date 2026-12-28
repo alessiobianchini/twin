@@ -242,7 +242,7 @@ The Markdown form some export tools write (`[2:03 PM] **You:** text` under `## d
 
 ## Learn my writing style from a chat
 
-In Persona, **Learn my style from a chat** takes the same export and measures how *you* write: typical length, endings (`.`, `!`, `?`), emoji, lower-case starts and habitual expressions. It needs at least 50 of your messages, adds the resulting lines to the Voice section for you to edit, and saves nothing until you press Save. The chat text is read and dropped. API: `POST /api/persona/style-from-chat` with `{ "text": "...", "me": null }`. It describes habits only: the lines never contain what you wrote.
+In Persona, **Learn my style from a chat** takes the same export and measures how *you* write: typical length, endings (`.`, `!`, `?`), emoji, lower-case starts and habitual expressions. It needs at least 50 of your messages, adds the resulting lines to the Voice section for you to edit, and saves nothing until you press Save. The chat text is read and dropped. API: `POST /api/persona/style-from-chat` with `{ "text": "...", "me": null }`. It describes habits only: the lines never contain what you wrote. The lines are written in your chosen language (English, Italian, Spanish, French or German; English until you choose one), whatever language the chat is in.
 
 An import that ends with no proposed fact now says so; pieces the local model could not read are counted (and logged), and if none could be read the import is shown as failed.
 
@@ -256,7 +256,7 @@ Reading is always free, risky actions (sending an email) always ask, and writes 
 
 ## Learn from my corrections
 
-Under each fresh reply in the chat, **Correct** lets you rewrite the draft the way you would have written it. The pair is kept in your own database (never sent to a model) and Twin reads fixed habits from it: final period or `!` removed, text shortened, lowercase start, emoji added or removed, a word you keep cutting. After **three** corrections of the same kind a suggestion appears in Persona with the examples as evidence; **Add to profile** (you can edit the line first) saves a new persona version, **No** changes nothing and the same habit is not proposed again. Nothing is collected while the alter ego is off, and *Forget my personality* also deletes the corrections. API: `POST /api/persona/corrections`, `GET /api/persona/suggestions`, `POST /api/persona/suggestions/{id}/accept|reject`, `DELETE /api/persona/corrections`.
+Under each fresh reply in the chat, **Correct** lets you rewrite the draft the way you would have written it. The pair is kept in your own database (never sent to a model) and Twin reads fixed habits from it: final period or `!` removed, text shortened, lowercase start, emoji added or removed, a word you keep cutting. After **three** corrections of the same kind a suggestion appears in Persona with the examples as evidence; **Add to profile** (you can edit the line first) saves a new persona version, **No** changes nothing and the same habit is not proposed again. A suggestion is written in the language you had chosen when it appeared, and changing language later does not bring a decided one back. Nothing is collected while the alter ego is off, and *Forget my personality* also deletes the corrections. API: `POST /api/persona/corrections`, `GET /api/persona/suggestions`, `POST /api/persona/suggestions/{id}/accept|reject`, `DELETE /api/persona/corrections`.
 
 ## Import from public profile links
 

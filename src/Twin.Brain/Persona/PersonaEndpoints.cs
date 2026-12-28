@@ -46,7 +46,7 @@ public static class PersonaEndpoints
 
         // Measures how the user writes in a WhatsApp export and proposes Voice lines. The text is read and dropped: nothing is stored,
         // and nothing is saved to the profile here (the user reviews the lines and saves them).
-        persona.MapPost("/style-from-chat", (StyleFromChat body) =>
+        persona.MapPost("/style-from-chat", async (StyleFromChat body, Twin.Brain.Data.TwinDbContext db, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(body.Text) || body.Text.Length > 20_000_000)
             {
@@ -57,7 +57,7 @@ public static class PersonaEndpoints
             {
                 var messages = Twin.Brain.Memory.ChatExportParser.WhatsAppMessages(body.Text, body.Me);
                 var style = WritingStyle.Analyze(messages);
-                return Results.Ok(new { messages = style.Count, lines = style.ProposeLines() });
+                return Results.Ok(new { messages = style.Count, lines = style.ProposeLines(await Twin.Brain.Settings.LanguageSetting.GetAsync(db, ct)) });
             }
             catch (ArgumentException ex)
             {
