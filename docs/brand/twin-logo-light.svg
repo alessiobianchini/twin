@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" role="img" aria-label="Twin">
+  <title>Twin</title>
+  <defs><clipPath id="inRight"><circle cx="75" cy="60" r="30"/></clipPath></defs>
+  <circle cx="45" cy="60" r="30" fill="#8B5CFF" clip-path="url(#inRight)"/>
+  <circle cx="45" cy="60" r="30" fill="none" stroke="#0E1320" stroke-width="4"/>
+  <circle cx="75" cy="60" r="30" fill="none" stroke="#0E1320" stroke-width="4"/>
+  <circle cx="60" cy="60" r="3.5" fill="#FFFFFF"/>
+  <!-- Wordmark drawn as strokes: no font needed. -->
+  <g fill="none" stroke="#0E1320" stroke-width="7" stroke-linejoin="miter" stroke-miterlimit="10">
+    <path d="M150 38H186M168 38V82"/>
+    <path d="M206 38L220 82L234 48L248 82L262 38"/>
+    <path d="M282 38V82"/>
+    <path d="M302 82V38L338 82V38"/>
+  </g>
+</svg>

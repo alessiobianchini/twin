@@ -1,0 +1,85 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Twin.Brain.Data;
+
+namespace Twin.Brain.Agent;
+
+public sealed record HistoryMessage(string Role, string Text, DateTimeOffset At);
+
+public sealed record ConversationSummary(Guid Id, string Channel, string Title, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+/// <summary>What the user and Twin said, for the UI: text only, without recalled facts, tool traffic or Twin's internal notes.</summary>
+public static class ConversationHistory
+{
+    public const int TitleLength = 60;
+
+    /// <returns>The text to show, or null when the message is not part of the visible conversation.</returns>
+    public static string? Display(string role, string contentJson)
+    {
+        List<(string Type, string Text)> blocks = [];
+        try
+        {
+            using var document = JsonDocument.Parse(contentJson);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            foreach (var block in document.RootElement.EnumerateArray().Where(b => b.ValueKind == JsonValueKind.Object))
+            {
+                var type = block.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString()! : "";
+                var text = block.TryGetProperty("text", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString()! : "";
+                blocks.Add((type, text));
+            }
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        string? shown;
+        if (role == "assistant")
+        {
+            var parts = blocks.Where(b => b.Type == "text" && b.Text.Trim().Length > 0).Select(b => b.Text.Trim()).ToList();
+            shown = parts.Count == 0 ? null : string.Join("\n\n", parts);
+        }
+        else
+        {
+            // The user's words are the last text block; before it there can be the recalled facts.
+            shown = blocks.Any(b => b.Type == "tool_result") ? null : blocks.LastOrDefault(b => b.Type == "text").Text?.Trim();
+        }
+
+        return string.IsNullOrEmpty(shown) || shown.StartsWith("[Twin]", StringComparison.Ordinal) ? null : shown;
+    }
+
+    public static string Title(string firstUserText)
+    {
+        var line = string.Join(' ', firstUserText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length <= TitleLength ? line : line[..(TitleLength - 1)] + "…";
+    }
+
+    public static async Task<IReadOnlyList<ConversationSummary>> ListAsync(TwinDbContext db, int take, CancellationToken cancellationToken)
+    {
+        var rows = await db.Conversations.AsNoTracking()
+            .Select(c => new { c.Id, c.Channel, c.CreatedAt, Last = db.Messages.Where(m => m.ConversationId == c.Id).Max(m => (DateTimeOffset?)m.CreatedAt) })
+            .OrderByDescending(c => c.Last ?? c.CreatedAt).Take(Math.Clamp(take, 1, 100)).ToListAsync(cancellationToken);
+        var ids = rows.Select(r => r.Id).ToList();
+        var firsts = await db.Messages.AsNoTracking().Where(m => ids.Contains(m.ConversationId) && m.Role == "user")
+            .OrderBy(m => m.Sequence).Select(m => new { m.ConversationId, m.ContentJson }).ToListAsync(cancellationToken);
+        var titles = firsts.Select(f => (f.ConversationId, Text: Display("user", f.ContentJson))).Where(f => f.Text is not null)
+            .GroupBy(f => f.ConversationId).ToDictionary(g => g.Key, g => Title(g.First().Text!));
+        return [.. rows.Select(r => new ConversationSummary(r.Id, r.Channel, titles.GetValueOrDefault(r.Id, "(untitled)"), r.CreatedAt, r.Last ?? r.CreatedAt))];
+    }
+
+    /// <returns>Null when the conversation does not exist.</returns>
+    public static async Task<IReadOnlyList<HistoryMessage>?> MessagesAsync(TwinDbContext db, Guid conversationId, CancellationToken cancellationToken)
+    {
+        if (!await db.Conversations.AnyAsync(c => c.Id == conversationId, cancellationToken))
+        {
+            return null;
+        }
+
+        var rows = await db.Messages.AsNoTracking().Where(m => m.ConversationId == conversationId).OrderBy(m => m.Sequence).ToListAsync(cancellationToken);
+        return [.. rows.Select(m => (m, Text: Display(m.Role, m.ContentJson))).Where(x => x.Text is not null).Select(x => new HistoryMessage(x.m.Role, x.Text!, x.m.CreatedAt))];
+    }
+}

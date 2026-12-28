@@ -1,0 +1,134 @@
+# Twin on one machine with Docker or Podman:  docker compose up -d --build
+# Required settings come from .env (see .env.example). Nothing is published to the network except the Brain on
+# 127.0.0.1: put a reverse proxy or Tailscale in front of it if you need remote access.
+name: twin
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+
+services:
+  postgres:
+    <<: *service
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - twin-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    cap_drop: []   # the Postgres entrypoint needs its default capabilities
+
+  brain:
+    <<: *service
+    image: ${TWIN_REGISTRY:-ghcr.io/alessiobianchini}/twin-brain:${TWIN_VERSION:-local}
+    build:
+      context: .
+      args:
+        PROJECT: src/Twin.Brain/Twin.Brain.csproj
+        ASSEMBLY: Twin.Brain
+        WITH_BROWSER: ${TWIN_WITH_BROWSER:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ConnectionStrings__twindb: Host=postgres;Database=twindb;Username=postgres;Password=${POSTGRES_PASSWORD}
+      Twin__ApiKey: ${TWIN_API_KEY:?Set TWIN_API_KEY in .env}
+      Twin__ServiceKey: ${TWIN_SERVICE_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      Twin__Provider: ${TWIN_PROVIDER:-Claude}
+      Mcp__Servers__productivity: http://productivity:8080/mcp
+      Documents__WatchFolder: ${DOCUMENTS_WATCH_FOLDER:-}
+      Memory__EmbeddingEndpoint: ${MEMORY_EMBEDDING_ENDPOINT:-}
+      Memory__EmbeddingModel: ${MEMORY_EMBEDDING_MODEL:-bge-m3}
+      Memory__EmbeddingApiKey: ${INFERENCE_API_KEY:-}
+      Memory__QueryPrefix: ${MEMORY_QUERY_PREFIX:-}
+      Memory__PassagePrefix: ${MEMORY_PASSAGE_PREFIX:-}
+      Memory__MinSimilarity: ${MEMORY_MIN_SIMILARITY:-0.5}
+      Memory__ExtractFacts: ${MEMORY_EXTRACT_FACTS:-false}
+      Memory__ExtractionMode: ${MEMORY_EXTRACTION_MODE:-Review}
+      Browser__Path: ${TWIN_BROWSER_PATH:-}
+      Browser__NoSandbox: ${TWIN_BROWSER_NO_SANDBOX:-true}
+      Twin__LocalModel__Provider: ${LOCAL_MODEL_PROVIDER:-None}
+      Twin__LocalModel__Endpoint: ${LOCAL_MODEL_ENDPOINT:-http://localhost/v1}
+      Twin__LocalModel__Model: ${LOCAL_MODEL:-none}
+      Twin__LocalModel__DisableThinking: ${LOCAL_MODEL_DISABLE_THINKING:-false}
+    healthcheck:
+      # The runtime image has no curl: a plain TCP request is enough for /alive.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /alive HTTP/1.0\\r\\n\\r\\n\" >&3 && head -n1 <&3 | grep -q 200'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  productivity:
+    <<: *service
+    image: ${TWIN_REGISTRY:-ghcr.io/alessiobianchini}/twin-productivity:${TWIN_VERSION:-local}
+    build:
+      context: .
+      args:
+        PROJECT: src/Mcp/Twin.Mcp.Productivity/Twin.Mcp.Productivity.csproj
+        ASSEMBLY: Twin.Mcp.Productivity
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__productivitydb: Host=postgres;Database=productivitydb;Username=postgres;Password=${POSTGRES_PASSWORD}
+      Productivity__ApiKey: ${TWIN_API_KEY:?Set TWIN_API_KEY in .env}
+      Productivity__TokenEncryptionKey: ${TOKEN_ENCRYPTION_KEY:?Set TOKEN_ENCRYPTION_KEY in .env}
+      Productivity__Microsoft__ClientId: ${MICROSOFT_CLIENT_ID:-}
+      Productivity__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Productivity__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /alive HTTP/1.0\\r\\n\\r\\n\" >&3 && head -n1 <&3 | grep -q 200'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  telegram:
+    <<: *service
+    profiles: ["telegram"]
+    image: ${TWIN_REGISTRY:-ghcr.io/alessiobianchini}/twin-telegram:${TWIN_VERSION:-local}
+    build:
+      context: .
+      args:
+        PROJECT: src/Channels/Twin.Telegram/Twin.Telegram.csproj
+        ASSEMBLY: Twin.Telegram
+    depends_on:
+      brain:
+        condition: service_healthy
+    environment:
+      services__brain__http__0: http://brain:8080
+      # Compose reads the whole file even for profiles that are off, so no ":?" here: the service itself refuses an empty token.
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
+      Telegram__AllowedChatIds: ${TELEGRAM_ALLOWED_CHAT_IDS:-}
+      Telegram__Language: ${TELEGRAM_LANGUAGE:-en}
+      Telegram__BrainApiKey: ${TWIN_SERVICE_KEY:-${TWIN_API_KEY:-}}
+
+  inference:
+    <<: *service
+    profiles: ["local-models"]
+    image: ${TWIN_REGISTRY:-ghcr.io/alessiobianchini}/twin-inference:${TWIN_VERSION:-local}
+    build:
+      context: .
+      args:
+        PROJECT: src/Twin.Inference/Twin.Inference.csproj
+        ASSEMBLY: Twin.Inference
+    volumes:
+      # ONNX models you downloaded yourself: ./models/embedding (model.onnx + tokenizer.json) and optionally ./models/chat.
+      - ./models:/models:ro
+    environment:
+      Inference__ApiKey: ${INFERENCE_API_KEY:-${TWIN_API_KEY}}
+      Inference__Embedding__ModelPath: /models/embedding
+      Inference__Embedding__ModelName: ${MEMORY_EMBEDDING_MODEL:-bge-m3}
+      Inference__Embedding__Pooling: ${INFERENCE_EMBEDDING_POOLING:-Cls}
+
+volumes:
+  twin-postgres:

@@ -1,0 +1,175 @@
+﻿using Microsoft.Playwright;
+
+namespace Twin.E2E.Tests;
+
+/// <summary>
+/// The desktop UI in a real browser, against the real Brain and a stub model. Every test fails on a console error or an uncaught
+/// script error, and leaves a screenshot in <see cref="E2EFixture.ScreenshotDirectory"/> when it fails.
+/// </summary>
+public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
+{
+    private async Task RunAsync(string name, Func<IPage, Task> flow, Func<string, bool>? ignoreConsole = null)
+    {
+        await using var context = await fixture.Browser.NewContextAsync(new BrowserNewContextOptions { Locale = "en-US", ServiceWorkers = ServiceWorkerPolicy.Block });
+        var page = await context.NewPageAsync();
+        page.SetDefaultTimeout(15_000);
+        var problems = new List<string>();
+        page.Console += (_, m) => { if (m.Type == "error" && ignoreConsole?.Invoke(m.Text) != true) problems.Add("console: " + m.Text); };
+        page.PageError += (_, e) => problems.Add("page error: " + e);
+
+        try
+        {
+            await flow(page);
+            Assert.True(problems.Count == 0, "The page reported errors:\n" + string.Join("\n", problems));
+        }
+        catch
+        {
+            Directory.CreateDirectory(E2EFixture.ScreenshotDirectory);
+            await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(E2EFixture.ScreenshotDirectory, name + ".png"), FullPage = true });
+            await File.WriteAllTextAsync(Path.Combine(E2EFixture.ScreenshotDirectory, name + ".brain.log"), fixture.Brain.Log);
+            throw;
+        }
+    }
+
+    private async Task SignInAsync(IPage page)
+    {
+        await page.GotoAsync(fixture.Brain.BaseAddress + "/");
+        await page.Locator("#key").FillAsync(fixture.Brain.ApiKey);
+        await page.Locator("#lock-form button[type=submit]").ClickAsync();
+        await Assertions.Expect(page.Locator("#app")).ToBeVisibleAsync();
+    }
+
+    [E2EFact]
+    public Task A_wrong_key_is_refused_and_the_app_stays_locked() => RunAsync("wrong-key", async page =>
+    {
+        await page.GotoAsync(fixture.Brain.BaseAddress + "/");
+        await page.Locator("#key").FillAsync("not-the-key-not-the-key-not-the-key");
+        await page.Locator("#lock-form button[type=submit]").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#lock-error")).ToContainTextAsync("Invalid key.");
+        await Assertions.Expect(page.Locator("#app")).ToBeHiddenAsync();
+    }, ignoreConsole: text => text.Contains("401")); // the browser logs the refused request itself
+
+    [E2EFact]
+    public Task The_right_key_opens_the_app_and_a_message_gets_the_stub_reply() => RunAsync("chat", async page =>
+    {
+        await SignInAsync(page);
+
+        await page.Locator("#input").FillAsync("Hello Twin");
+        await page.Locator("#send").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync(StubModelServer.Reply);
+    });
+
+    [E2EFact]
+    public Task A_proposed_fact_is_accepted_from_the_review_queue() => RunAsync("review", async page =>
+    {
+        await SignInAsync(page);
+
+        await page.Locator("button.nav[data-view=review]").ClickAsync();
+        await Assertions.Expect(page.Locator("#candidates textarea")).ToHaveValueAsync(E2EFixture.CandidateText);
+        await page.Locator("#candidates .btn.primary").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#toast")).ToContainTextAsync("Remembered");
+        await Assertions.Expect(page.Locator("#candidates textarea")).ToHaveCountAsync(0);
+
+        await page.Locator("button.nav[data-view=memory]").ClickAsync();
+        await Assertions.Expect(page.Locator("#memory-list").GetByRole(AriaRole.Textbox).First).ToHaveValueAsync(E2EFixture.CandidateText);
+    });
+
+    [E2EFact]
+    public Task Linking_a_google_account_says_so_when_the_accounts_server_is_down() => RunAsync("accounts", async page =>
+    {
+        await SignInAsync(page);
+
+        await page.Locator("button.nav[data-view=status]").ClickAsync();
+        await Assertions.Expect(page.Locator("#accounts")).ToContainTextAsync("not reachable");
+        await page.Locator("#account-google").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#toast")).ToContainTextAsync("not reachable");
+    }, ignoreConsole: text => text.Contains("503")); // the browser logs the refused request itself
+
+    [E2EFact]
+    public Task A_persona_line_is_saved_as_a_version() => RunAsync("persona", async page =>
+    {
+        await SignInAsync(page);
+
+        await page.Locator("button.nav[data-view=persona]").ClickAsync();
+        await page.Locator("#persona-sections .section-title button").First.ClickAsync();
+        await page.Locator("#persona-sections .entry input.field").First.FillAsync("Short and direct, no filler.");
+        await page.Locator("#persona-save").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#persona-msg")).ToContainTextAsync("saved");
+        await Assertions.Expect(page.Locator("#persona-versions")).ToContainTextAsync("v1");
+    });
+
+    [E2EFact]
+    public Task The_chosen_language_survives_a_reload() => RunAsync("language", async page =>
+    {
+        await SignInAsync(page);
+
+        await page.Locator("#lang-app").SelectOptionAsync("it");
+        await Assertions.Expect(page.Locator("button.nav[data-view=review]")).ToContainTextAsync("Da rivedere");
+
+        await page.ReloadAsync();
+        await Assertions.Expect(page.Locator("button.nav[data-view=review]")).ToContainTextAsync("Da rivedere");
+    });
+
+    [E2EFact]
+    public Task Every_view_opens_without_a_console_error() => RunAsync("views", async page =>
+    {
+        await SignInAsync(page);
+
+        foreach (var view in new[] { "review", "memory", "import", "persona", "status", "chat" })
+        {
+            await page.Locator($"button.nav[data-view={view}]").ClickAsync();
+            await Assertions.Expect(page.Locator($"#view-{view}")).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator($"#view-{view} h2").First).ToBeVisibleAsync();
+            await page.WaitForTimeoutAsync(500); // lets the view's own requests finish; the app polls, so the network is never idle
+        }
+    });
+
+    [E2EFact]
+    public Task A_word_file_added_in_the_documents_panel_is_listed() => RunAsync("documents", async page =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), "e2e-lease-" + Guid.NewGuid().ToString("N")[..8] + ".docx");
+        using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            await using var writer = new StreamWriter(zip.CreateEntry("word/document.xml").Open());
+            await writer.WriteAsync("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>The notice period is 45 days.</w:t></w:r></w:p></w:body></w:document>");
+        }
+
+        try
+        {
+            await SignInAsync(page);
+            await page.Locator("button.nav[data-view=status]").ClickAsync();
+
+            await page.Locator("#doc-file").SetInputFilesAsync(path);
+
+            await Assertions.Expect(page.Locator("#documents")).ToContainTextAsync(Path.GetFileName(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    });
+
+    [E2EFact]
+    public Task The_key_never_reaches_the_address_bar_or_the_brain_log() => RunAsync("key-leak", async page =>
+    {
+        const string wrongKey = "wrong-key-that-must-not-be-logged-either";
+        using var http = new HttpClient { BaseAddress = new Uri(fixture.Brain.BaseAddress) };
+        http.DefaultRequestHeaders.Add("X-Twin-Key", wrongKey);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await http.GetAsync("/api/memory/facts")).StatusCode);
+
+        await SignInAsync(page);
+        await page.Locator("#input").FillAsync("Hello Twin");
+        await page.Locator("#send").ClickAsync();
+        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync(StubModelServer.Reply);
+
+        Assert.NotEmpty(fixture.Brain.Log); // an empty log would make the checks below pass for nothing
+        Assert.DoesNotContain(fixture.Brain.ApiKey, page.Url);
+        Assert.DoesNotContain(fixture.Brain.ApiKey, fixture.Brain.Log);
+        Assert.DoesNotContain(wrongKey, fixture.Brain.Log);
+    });
+}

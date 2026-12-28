@@ -1,0 +1,30 @@
+namespace Twin.Mcp.Productivity;
+
+/// <param name="Name">Name chosen by the user, e.g. "personale", "lavoro".</param>
+/// <param name="Provider">"microsoft" (M1), "google" (next slice).</param>
+public sealed record AccountInfo(string Name, string Provider, string Username);
+
+public sealed record CalendarEvent(string Subject, DateTimeOffset Start, DateTimeOffset End, bool IsAllDay, string? Location);
+
+public sealed record EmailSummary(string Id, string From, string Subject, DateTimeOffset ReceivedAt, bool IsRead, string Preview);
+
+public sealed record EmailDetail(string Id, string From, string Subject, DateTimeOffset ReceivedAt, string Body);
+
+public sealed record TaskItem(string Id, string Title, string ListName, DateOnly? Due);
+
+/// <summary>One linked account of one suite. All times are UTC.</summary>
+public interface IProductivityProvider
+{
+    Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken);
+    Task<IReadOnlyList<EmailSummary>> ListEmailsAsync(bool unreadOnly, int max, CancellationToken cancellationToken);
+    Task<EmailDetail> GetEmailAsync(string id, CancellationToken cancellationToken);
+    Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken);
+    Task<TaskItem> CreateTaskAsync(string title, DateOnly? due, CancellationToken cancellationToken);
+}
+
+public interface IAccountRegistry
+{
+    Task<IReadOnlyList<AccountInfo>> ListAsync(CancellationToken cancellationToken);
+    Task<IProductivityProvider> GetProviderAsync(AccountInfo account, CancellationToken cancellationToken);
+}

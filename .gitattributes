@@ -1,0 +1,5 @@
+# Files read by Linux tools must keep LF even when checked out on Windows.
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.sh text eol=lf
+.env.example text eol=lf

@@ -1,0 +1,165 @@
+<#
+.SYNOPSIS
+  Starts Twin on this machine with Docker or Podman: one command from a clean clone (after scripts/init-env.ps1).
+.DESCRIPTION
+  Uses `compose up` when a compose provider exists. Without one (typical on Windows with Podman only) it starts the same
+  services by hand: Postgres (pgvector) and the productivity MCP server in containers, and the Brain in a container
+  (-Container) or natively with `dotnet run` (default). Natively, the Brain can reach services that listen on
+  127.0.0.1 only, such as a default Ollama install, which a container cannot.
+  Settings come from .env (see .env.example). Nothing is published except 127.0.0.1:8080 (the UI) and, without compose,
+  127.0.0.1:5432 / 127.0.0.1:8081 for the native Brain. Data lives in the volume `twin-postgres` and survives scripts/down.ps1.
+.PARAMETER Container
+  Run the Brain in a container too (without compose). It cannot reach an Ollama that listens on 127.0.0.1 only.
+.PARAMETER Compose
+  Force `compose up` and fail if no compose provider is installed.
+.PARAMETER NoBuild
+  Reuse the images already built.
+#>
+[CmdletBinding()]
+param([switch]$Container, [switch]$Compose, [switch]$NoBuild)
+
+# Continue, not Stop: in Windows PowerShell 5.1 a native command that writes to stderr (podman: 'looking up compose provider failed') would end the script. Exit codes are checked explicitly.
+$ErrorActionPreference = 'Continue'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+$stateDir = Join-Path $root '.twin'
+
+function Fail($message) { Write-Host "error: $message" -ForegroundColor Red; exit 1 }
+
+# --- runtime: docker, else podman (started if its machine is stopped) ---
+$rt = $null
+foreach ($candidate in 'docker', 'podman') {
+  if (Get-Command $candidate -ErrorAction SilentlyContinue) { $rt = $candidate; break }
+}
+if (-not $rt) { Fail 'neither docker nor podman is installed.' }
+& $rt info *> $null
+if ($LASTEXITCODE -ne 0) {
+  if ($rt -eq 'podman') {
+    Write-Host 'Starting the podman machine...'
+    podman machine start | Out-Null
+    & $rt info *> $null
+  }
+  if ($LASTEXITCODE -ne 0) { Fail "$rt is installed but not running." }
+}
+
+# --- .env ---
+if (-not (Test-Path (Join-Path $root '.env'))) {
+  & (Join-Path $PSScriptRoot 'init-env.ps1') -Directory $root
+}
+$envMap = @{}
+Get-Content (Join-Path $root '.env') | ForEach-Object {
+  if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') { $envMap[$Matches[1]] = $Matches[2] }
+}
+foreach ($required in 'TWIN_API_KEY', 'TOKEN_ENCRYPTION_KEY', 'POSTGRES_PASSWORD') {
+  if ([string]::IsNullOrWhiteSpace($envMap[$required])) { Fail "$required is empty in .env (scripts/init-env.ps1 fills it)." }
+}
+function Setting($name, $default = '') { if ($envMap.ContainsKey($name) -and $envMap[$name] -ne '') { $envMap[$name] } else { $default } }
+
+function Wait-Url($url, $seconds) {
+  for ($i = 0; $i -lt $seconds; $i += 2) {
+    try { if ((Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { return $true } } catch { Start-Sleep 2 }
+  }
+  return $false
+}
+
+# --- compose path ---
+& $rt compose version *> $null
+$hasCompose = ($LASTEXITCODE -eq 0)
+if ($Compose -and -not $hasCompose) { Fail "$rt has no compose provider." }
+if ($hasCompose -and -not $Container) {
+  $args = @('compose')
+  if (Setting 'TELEGRAM_BOT_TOKEN') { $args += @('--profile', 'telegram') }
+  $args += @('up', '-d'); if (-not $NoBuild) { $args += '--build' }
+  & $rt @args
+  if ($LASTEXITCODE -ne 0) { Fail 'compose up failed.' }
+  if (-not (Wait-Url 'http://127.0.0.1:8080/health' 120)) { Fail 'the Brain did not become healthy: run `compose logs brain`.' }
+  Write-Host 'Twin is up: http://127.0.0.1:8080/  (sign in with TWIN_API_KEY from .env)'
+  return
+}
+
+# --- by hand ---
+function Exists($kind, $name) { & $rt $kind inspect $name *> $null; return ($LASTEXITCODE -eq 0) }
+function Running($name) { return ((& $rt ps --filter "name=^$name$" --format '{{.Names}}') -eq $name) }
+
+if (-not (Exists 'network' 'twin')) { & $rt network create twin | Out-Null }
+if (-not (Exists 'volume' 'twin-postgres')) { & $rt volume create twin-postgres | Out-Null }
+
+if (-not (Running 'twin-postgres')) {
+  if (Exists 'container' 'twin-postgres') { & $rt rm -f twin-postgres | Out-Null }
+  & $rt run -d --name twin-postgres --network twin --network-alias postgres --restart unless-stopped `
+    -e "POSTGRES_PASSWORD=$(Setting 'POSTGRES_PASSWORD')" -v twin-postgres:/var/lib/postgresql/data `
+    -p 127.0.0.1:5432:5432 pgvector/pgvector:pg17 | Out-Null
+  if ($LASTEXITCODE -ne 0) { Fail 'could not start Postgres (is port 5432 free?).' }
+}
+for ($i = 0; $i -lt 30; $i++) {
+  & $rt exec twin-postgres pg_isready -U postgres *> $null
+  if ($LASTEXITCODE -eq 0) { break }
+  Start-Sleep 2
+}
+if ($LASTEXITCODE -ne 0) { Fail 'Postgres did not become ready.' }
+
+function Build-Image($tag, $project, $assembly) {
+  if ($NoBuild -and (Exists 'image' $tag)) { return }
+  Write-Host "Building $tag..."
+  & $rt build -t $tag --build-arg "PROJECT=$project" --build-arg "ASSEMBLY=$assembly" $root | Out-Null
+  if ($LASTEXITCODE -ne 0) { Fail "building $tag failed." }
+}
+
+Build-Image 'twin-productivity' 'src/Mcp/Twin.Mcp.Productivity/Twin.Mcp.Productivity.csproj' 'Twin.Mcp.Productivity'
+if (Exists 'container' 'twin-productivity') { & $rt rm -f twin-productivity | Out-Null }
+& $rt run -d --name twin-productivity --network twin --network-alias productivity --restart unless-stopped `
+  -e "ConnectionStrings__productivitydb=Host=twin-postgres;Database=productivitydb;Username=postgres;Password=$(Setting 'POSTGRES_PASSWORD')" `
+  -e "Productivity__ApiKey=$(Setting 'TWIN_API_KEY')" -e "Productivity__TokenEncryptionKey=$(Setting 'TOKEN_ENCRYPTION_KEY')" `
+  -e "Productivity__Microsoft__ClientId=$(Setting 'MICROSOFT_CLIENT_ID')" -e "Productivity__Google__ClientId=$(Setting 'GOOGLE_CLIENT_ID')" `
+  -e "Productivity__Google__ClientSecret=$(Setting 'GOOGLE_CLIENT_SECRET')" -p 127.0.0.1:8081:8080 twin-productivity | Out-Null
+if ($LASTEXITCODE -ne 0) { Fail 'could not start the productivity server (is port 8081 free?).' }
+
+# Brain settings shared by both modes. Names follow docker-compose.yml.
+$brain = [ordered]@{
+  'Twin__ApiKey'                       = Setting 'TWIN_API_KEY'
+  'Twin__ServiceKey'                   = Setting 'TWIN_SERVICE_KEY'
+  'Twin__Provider'                     = Setting 'TWIN_PROVIDER' 'Claude'
+  'ANTHROPIC_API_KEY'                  = Setting 'ANTHROPIC_API_KEY'
+  'Memory__EmbeddingEndpoint'          = Setting 'MEMORY_EMBEDDING_ENDPOINT'
+  'Memory__EmbeddingModel'             = Setting 'MEMORY_EMBEDDING_MODEL' 'bge-m3'
+  'Memory__EmbeddingApiKey'            = Setting 'INFERENCE_API_KEY'
+  'Memory__QueryPrefix'                = Setting 'MEMORY_QUERY_PREFIX'
+  'Memory__PassagePrefix'              = Setting 'MEMORY_PASSAGE_PREFIX'
+  'Memory__ExtractFacts'               = Setting 'MEMORY_EXTRACT_FACTS' 'false'
+  'Memory__ExtractionMode'             = Setting 'MEMORY_EXTRACTION_MODE' 'Review'
+  'Twin__LocalModel__Provider'         = Setting 'LOCAL_MODEL_PROVIDER' 'None'
+  'Twin__LocalModel__Endpoint'         = Setting 'LOCAL_MODEL_ENDPOINT' 'http://localhost/v1'
+  'Twin__LocalModel__Model'            = Setting 'LOCAL_MODEL' 'none'
+  'Twin__LocalModel__DisableThinking'  = Setting 'LOCAL_MODEL_DISABLE_THINKING' 'false'
+}
+
+if ($Container) {
+  Build-Image 'twin-brain' 'src/Twin.Brain/Twin.Brain.csproj' 'Twin.Brain'
+  if (Exists 'container' 'twin-brain') { & $rt rm -f twin-brain | Out-Null }
+  $runArgs = @('run', '-d', '--name', 'twin-brain', '--network', 'twin', '--restart', 'unless-stopped', '-p', '127.0.0.1:8080:8080',
+    '-e', "ConnectionStrings__twindb=Host=twin-postgres;Database=twindb;Username=postgres;Password=$(Setting 'POSTGRES_PASSWORD')",
+    '-e', 'Mcp__Servers__productivity=http://twin-productivity:8080/mcp')
+  foreach ($k in $brain.Keys) { $runArgs += @('-e', "$k=$($brain[$k])") }
+  & $rt @runArgs 'twin-brain' | Out-Null
+  if ($LASTEXITCODE -ne 0) { Fail 'could not start the Brain container (is port 8080 free?).' }
+} else {
+  New-Item -ItemType Directory -Force $stateDir | Out-Null
+  $pidFile = Join-Path $stateDir 'brain.pid'
+  if ((Test-Path $pidFile) -and (Get-Process -Id ([int](Get-Content $pidFile)) -ErrorAction SilentlyContinue)) {
+    Write-Host 'The native Brain is already running: restart it with scripts/down.ps1 then up.ps1 to apply new settings.'
+  } else {
+    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { Fail 'the .NET SDK is needed to run the Brain natively (or use -Container).' }
+    $env:ASPNETCORE_URLS = 'http://127.0.0.1:8080'
+    $env:ConnectionStrings__twindb = "Host=127.0.0.1;Port=5432;Database=twindb;Username=postgres;Password=$(Setting 'POSTGRES_PASSWORD')"
+    $env:Mcp__Servers__productivity = 'http://127.0.0.1:8081/mcp'
+    foreach ($k in $brain.Keys) { Set-Item -Path "Env:$k" -Value $brain[$k] }
+    $proc = Start-Process dotnet -ArgumentList 'run', '--project', 'src/Twin.Brain', '--no-launch-profile', '-c', 'Release' `
+      -WorkingDirectory $root -WindowStyle Hidden -PassThru `
+      -RedirectStandardOutput (Join-Path $stateDir 'brain.log') -RedirectStandardError (Join-Path $stateDir 'brain.err')
+    Set-Content $pidFile $proc.Id
+  }
+}
+
+if (-not (Wait-Url 'http://127.0.0.1:8080/health' 180)) { Fail 'the Brain did not become healthy: see .twin/brain.err (native) or `logs twin-brain`.' }
+Write-Host 'Twin is up: http://127.0.0.1:8080/  (sign in with TWIN_API_KEY from .env)'
+Write-Host 'Stop it with scripts/down.ps1 (your data stays in the volume twin-postgres).'

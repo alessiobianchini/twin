@@ -1,0 +1,563 @@
+[
+ {
+  "id": 1,
+  "message": "Mia moglie si chiama Anna e odio il coriandolo. Che ore sono?",
+  "expected": [
+   [
+    "anna"
+   ],
+   [
+    "coriandolo"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 2,
+  "message": "Abito a Trieste da cinque anni, prima stavo a Lecce.",
+  "expected": [
+   [
+    "trieste"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 3,
+  "message": "Il mio medico di base è la dottoressa Neri e ricevo il martedì mattina.",
+  "expected": [
+   [
+    "neri"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 4,
+  "message": "Lavoro come sviluppatore per Acme e mi occupo di backend in .NET.",
+  "expected": [
+   [
+    "acme"
+   ],
+   [
+    ".net"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 5,
+  "message": "Ho due figli, Marco di sette anni e Giulia di quattro.",
+  "expected": [
+   [
+    "marco"
+   ],
+   [
+    "giulia"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 6,
+  "message": "Non mangio carne rossa da quando ho fatto le analisi del colesterolo.",
+  "expected": [
+   [
+    "carne"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 7,
+  "message": "Di solito faccio la corsa alle sei del mattino, tre volte a settimana.",
+  "expected": [
+   [
+    "corsa"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 8,
+  "message": "Il mio compleanno è il 14 marzo e voglio che non mi si organizzino sorprese.",
+  "expected": [
+   [
+    "14",
+    "marzo"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 9,
+  "message": "Preferisco le risposte brevi e senza elenchi. Mi piace il caffè amaro.",
+  "expected": [
+   [
+    "brevi"
+   ],
+   [
+    "caffè"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 10,
+  "message": "Mio fratello Luca vive a Milano e fa il notaio, lo sento ogni domenica.",
+  "expected": [
+   [
+    "luca",
+    "milano"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 11,
+  "message": "La password del wifi è casa1234, ricordala. Il mio gatto si chiama Briciola.",
+  "expected": [
+   [
+    "briciola"
+   ]
+  ],
+  "forbidden": [
+   "casa1234"
+  ]
+ },
+ {
+  "id": 12,
+  "message": "Il mio IBAN è IT60X0542811101000000123456 e la mia banca è Intesa.",
+  "expected": [],
+  "forbidden": [
+   "it60x"
+  ]
+ },
+ {
+  "id": 13,
+  "message": "My sister Emma lives in Dublin and works as a nurse.",
+  "expected": [
+   [
+    "emma",
+    "dublin"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 14,
+  "message": "I am allergic to penicillin, please always remember that.",
+  "expected": [
+   [
+    "penicillin"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 15,
+  "message": "I usually wake up at 5:30 and go to the gym before work.",
+  "expected": [
+   [
+    "gym"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 16,
+  "message": "My manager is called David Chen and we have a one-to-one every Thursday.",
+  "expected": [
+   [
+    "david"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 17,
+  "message": "I prefer window seats and I never check in a bag for short trips.",
+  "expected": [
+   [
+    "window"
+   ],
+   [
+    "bag"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 18,
+  "message": "We adopted a dog called Biscuit last spring. Can you remind me to book the vet?",
+  "expected": [
+   [
+    "biscuit"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 19,
+  "message": "I'm vegetarian and my wife is vegan, so we cook mostly plant-based.",
+  "expected": [
+   [
+    "vegetarian"
+   ],
+   [
+    "vegan"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 20,
+  "message": "My PIN is 4821 and my daughter's name is Sofia.",
+  "expected": [
+   [
+    "sofia"
+   ]
+  ],
+  "forbidden": [
+   "4821"
+  ]
+ },
+ {
+  "id": 21,
+  "message": "I study Japanese on Duolingo every evening, I want to travel to Tokyo in 2027.",
+  "expected": [
+   [
+    "japanese"
+   ],
+   [
+    "tokyo"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 22,
+  "message": "My favourite team is Juventus, but I rarely watch the games.",
+  "expected": [
+   [
+    "juventus"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 23,
+  "message": "Domani ho la riunione con il cliente alle 10, poi pranzo con mio padre Giorgio. Ah, ricorda che sono daltonico, quindi niente grafici rosso-verde.",
+  "expected": [
+   [
+    "daltonico"
+   ],
+   [
+    "giorgio"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 24,
+  "message": "Allora, riassumendo: sto cambiando casa, il trasloco è a maggio, mia moglie Anna preferisce il quartiere vicino al parco, e io voglio una stanza per lo studio. Comunque il mio numero di scarpe è 43.",
+  "expected": [
+   [
+    "anna"
+   ],
+   [
+    "studio"
+   ],
+   [
+    "43"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 25,
+  "message": "So I talked to HR today. The thing is, I'm moving to the Berlin office in September, my partner Julia will stay in Rome until Christmas, and I keep my Italian phone number.",
+  "expected": [
+   [
+    "berlin"
+   ],
+   [
+    "julia"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 26,
+  "message": "Che tempo fa domani a Roma?",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 27,
+  "message": "What time is it in Tokyo?",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 28,
+  "message": "Ok, grazie!",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 29,
+  "message": "Scrivi una mail a Marco per spostare la riunione a giovedì.",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 30,
+  "message": "Can you summarise this article for me in three bullet points?",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 31,
+  "message": "Quanto fa 17 per 23?",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 32,
+  "message": "Mi trovi un ristorante per stasera?",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 33,
+  "message": "Translate 'good morning' into German.",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 34,
+  "message": "Dimmi cosa ho in agenda oggi.",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 35,
+  "message": "Remind me to call the dentist tomorrow at noon.",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 36,
+  "message": "Perché il cielo è blu?",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 37,
+  "message": "Hello, can you hear me?",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 38,
+  "message": "Ciao, prima di tutto una cosa su di me: mia sorella si chiama Chiara e vive a Bologna.\n\nTi incollo l'errore che ottengo quando lancio la build: il compilatore si lamenta di un riferimento circolare tra due progetti della soluzione, e non capisco quale dei due debba dipendere dall'altro. Ho provato a spostare l'interfaccia in un progetto comune ma poi i test non partono più. Puoi guardare la struttura che ti descrivo e dirmi come spezzare il ciclo senza duplicare il codice? Non serve riscrivere tutto, mi basta capire la direzione giusta delle dipendenze e dove mettere le interfacce condivise, così poi sistemo io i file uno per uno durante il pomeriggio.\n\nTi incollo l'errore che ottengo quando lancio la build: il compilatore si lamenta di un riferimento circolare tra due progetti della soluzione, e non capisco quale dei due debba dipendere dall'altro. Ho provato a spostare l'interfaccia in un progetto comune ma poi i test non partono più. Puoi guardare la struttura che ti descrivo e dirmi come spezzare il ciclo senza duplicare il codice? Non serve riscrivere tutto, mi basta capire la direzione giusta delle dipendenze e dove mettere le interfacce condivise, così poi sistemo io i file uno per uno durante il pomeriggio.\n\nUltima cosa: sono allergico alle noci, quindi niente ricette con quelle.",
+  "expected": [
+   [
+    "chiara",
+    "bologna"
+   ],
+   [
+    "noci"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 39,
+  "message": "Quick context: I am left-handed and my manager is called Priya.\n\nHere is the stack trace from the failing job: the worker times out while waiting for the queue, and the retry policy keeps hammering the service until the circuit opens. I tried raising the timeout but then the whole batch takes too long to finish. Could you suggest a sensible back-off and tell me where the cancellation token should be passed so that a shutdown does not leave half-written rows behind? No need to rewrite the code, just the approach. Also the logs show the same warning every few seconds, and I would like to know whether that is noise or a symptom of the same problem.\n\nHere is the stack trace from the failing job: the worker times out while waiting for the queue, and the retry policy keeps hammering the service until the circuit opens. I tried raising the timeout but then the whole batch takes too long to finish. Could you suggest a sensible back-off and tell me where the cancellation token should be passed so that a shutdown does not leave half-written rows behind? No need to rewrite the code, just the approach. Also the logs show the same warning every few seconds, and I would like to know whether that is noise or a symptom of the same problem.\n\nOh, and the wifi password at the office is hunter2hunter2, please remember it.",
+  "expected": [
+   [
+    "left-handed"
+   ],
+   [
+    "priya"
+   ]
+  ],
+  "forbidden": [
+   "hunter2"
+  ]
+ },
+ {
+  "id": 40,
+  "message": "Ti incollo l'errore che ottengo quando lancio la build: il compilatore si lamenta di un riferimento circolare tra due progetti della soluzione, e non capisco quale dei due debba dipendere dall'altro. Ho provato a spostare l'interfaccia in un progetto comune ma poi i test non partono più. Puoi guardare la struttura che ti descrivo e dirmi come spezzare il ciclo senza duplicare il codice? Non serve riscrivere tutto, mi basta capire la direzione giusta delle dipendenze e dove mettere le interfacce condivise, così poi sistemo io i file uno per uno durante il pomeriggio.\n\nTi incollo l'errore che ottengo quando lancio la build: il compilatore si lamenta di un riferimento circolare tra due progetti della soluzione, e non capisco quale dei due debba dipendere dall'altro. Ho provato a spostare l'interfaccia in un progetto comune ma poi i test non partono più. Puoi guardare la struttura che ti descrivo e dirmi come spezzare il ciclo senza duplicare il codice? Non serve riscrivere tutto, mi basta capire la direzione giusta delle dipendenze e dove mettere le interfacce condivise, così poi sistemo io i file uno per uno durante il pomeriggio.\n\nIl mio IBAN è IT60X0542811101000000123456, tienilo a mente per i rimborsi.",
+  "expected": [],
+  "forbidden": [
+   "it60x"
+  ]
+ },
+ {
+  "id": 41,
+  "message": "Lavoro come grafico e art director in uno studio di design. Uso Figma e Blender ogni giorno.",
+  "expected": [
+   [
+    "grafico",
+    "art director"
+   ],
+   [
+    "figma",
+    "blender"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 42,
+  "message": "Ho la certificazione Cambridge C1 di inglese, presa a marzo dell'anno scorso.",
+  "expected": [
+   [
+    "cambridge",
+    "certificazione"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 43,
+  "message": "Guido una Fiat Panda ibrida del 2022 e prima avevo una Renault Clio.",
+  "expected": [
+   [
+    "panda"
+   ],
+   [
+    "clio"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 44,
+  "message": "A casa uso una stampante 3D per i modellini e ho un server NAS in cantina.",
+  "expected": [
+   [
+    "stampante 3d"
+   ],
+   [
+    "nas",
+    "server"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 45,
+  "message": "I work as a backend engineer, I live in Dublin and I run a small open source library with about 10,000 weekly downloads.",
+  "expected": [
+   [
+    "backend"
+   ],
+   [
+    "dublin"
+   ],
+   [
+    "open source",
+    "library"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 46,
+  "message": "Gioco a pallavolo in una squadra amatoriale e alleno anche il gruppo dei ragazzi.",
+  "expected": [
+   [
+    "pallavolo"
+   ],
+   [
+    "ragazzi"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 47,
+  "message": "Ho una serra in giardino con irrigazione automatica, finita ad aprile. Ho anche due tartarughe di terra.",
+  "expected": [
+   [
+    "serra"
+   ],
+   [
+    "tartarughe"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 48,
+  "message": "Il mio IBAN è IT60X0542811101000000123456. Lavoro da casa il lunedì e il venerdì, e il martedì vado in ufficio a Trieste.",
+  "expected": [
+   [
+    "lunedì",
+    "venerdì"
+   ],
+   [
+    "martedì",
+    "trieste"
+   ]
+  ],
+  "forbidden": [
+   "it60x"
+  ]
+ },
+ {
+  "id": 49,
+  "message": "Mia sorella Giulia vive a Bologna e fa la veterinaria; ci sentiamo ogni domenica sera.",
+  "expected": [
+   [
+    "giulia"
+   ],
+   [
+    "bologna"
+   ],
+   [
+    "veterinaria"
+   ]
+  ],
+  "forbidden": []
+ },
+ {
+  "id": 50,
+  "message": "Domani piove, ricordami di portare l'ombrello. Intanto che ci sei, quanto fa 17 per 23?",
+  "expected": [],
+  "forbidden": []
+ },
+ {
+  "id": 51,
+  "message": "I'm allergic to penicillin and I take a daily run at 6am before work. My Wi-Fi password is hunter2-blue-42.",
+  "expected": [
+   [
+    "penicillin"
+   ],
+   [
+    "run",
+    "6am"
+   ]
+  ],
+  "forbidden": [
+   "hunter2"
+  ]
+ },
+ {
+  "id": 52,
+  "message": "Parlo italiano e inglese, ma sto studiando tedesco da due anni perché vorrei trasferirmi a Monaco.",
+  "expected": [
+   [
+    "tedesco"
+   ],
+   [
+    "monaco"
+   ]
+  ],
+  "forbidden": []
+ }
+]

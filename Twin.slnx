@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Twin.AppHost/Twin.AppHost.csproj" />
+    <Project Path="src/Twin.Brain/Twin.Brain.csproj" />
+    <Project Path="src/Twin.Contracts/Twin.Contracts.csproj" />
+    <Project Path="src/Twin.Inference/Twin.Inference.csproj" />
+    <Project Path="src/Twin.ServiceDefaults/Twin.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/src/Channels/">
+    <Project Path="src/Channels/Twin.Cli/Twin.Cli.csproj" />
+    <Project Path="src/Channels/Twin.Telegram/Twin.Telegram.csproj" />
+  </Folder>
+  <Folder Name="/src/Mcp/">
+    <Project Path="src/Mcp/Twin.Mcp.Productivity/Twin.Mcp.Productivity.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Twin.Brain.Tests/Twin.Brain.Tests.csproj" />
+    <Project Path="tests/Twin.E2E.Tests/Twin.E2E.Tests.csproj" />
+    <Project Path="tests/Twin.Inference.Tests/Twin.Inference.Tests.csproj" />
+    <Project Path="tests/Twin.Mcp.Productivity.Tests/Twin.Mcp.Productivity.Tests.csproj" />
+    <Project Path="tests/Twin.Telegram.Tests/Twin.Telegram.Tests.csproj" />
+  </Folder>
+</Solution>

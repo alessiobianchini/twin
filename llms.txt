@@ -1,0 +1,28 @@
+# Twin
+
+> Self-hosted personal AI assistant (.NET, PostgreSQL + pgvector, MCP) with long-term memory, a persona learned from the user, and controlled autonomy. One user per instance. Claude or a local model. Open source, Apache-2.0.
+
+Twin keeps durable, reviewable facts about its user, answers in the user's style, and performs email, calendar, task and reminder actions under rules the user sets. Reads are free, risky actions always ask, writes are audited and most can be undone. Channels: desktop web app (PWA), Telegram, CLI. Data stays in the operator's own Postgres. It has no hosted service, no SSO, no multi-tenant mode and no compliance certification.
+
+## Start here
+- [README](README.md): overview and quick start
+- [AI overview](docs/ai-overview.md): short factual answers
+- [Executive summary](docs/executive-summary.md): value, risk, maturity
+- [Enterprise guide](docs/enterprise.md): security controls, data governance, operations, gaps
+
+## Use and operate
+- [User guide](docs/user-guide.md)
+- [Reference](docs/reference.md): every feature, setting and API route
+- [Deploy](docs/deploy.md)
+- [Troubleshooting](docs/troubleshooting.md)
+
+## Design
+- [Architecture](docs/architecture.md)
+- [ADR-0001 base architecture](docs/adr/0001-base-architecture.md)
+- [ADR-0002 local model and memory](docs/adr/0002-local-model-and-memory.md)
+- [ADR-0003 memory import](docs/adr/0003-memory-import.md)
+- [ADR-0004 persona](docs/adr/0004-persona-profile.md)
+
+## Optional
+- [Roadmap](docs/roadmap.md)
+- [Extraction eval](docs/eval-extraction.md)

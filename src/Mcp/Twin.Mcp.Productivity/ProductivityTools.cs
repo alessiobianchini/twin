@@ -1,0 +1,183 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
+
+namespace Twin.Mcp.Productivity;
+
+/// <summary>
+/// MCP tools over every linked account. The annotations drive the Brain's policy (ADR-0001, Security):
+/// ReadOnly → read; not ReadOnly and Destructive → dangerous (confirmation); otherwise write.
+/// OpenWorld on a read tool marks its output as untrusted external content.
+/// </summary>
+[McpServerToolType]
+public sealed class ProductivityTools(IAccountRegistry registry, IOptions<ProductivityOptions> options, TimeProvider time)
+{
+    private const int MaxDays = 31;
+    private const int MaxEmails = 50;
+    private const string DateFormat = "yyyy-MM-dd";
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private readonly TimeZoneInfo _zone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.TimeZone);
+
+    [McpServerTool(Name = "list_accounts", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Lists the linked email/calendar/task accounts.")]
+    public async Task<string> ListAccountsAsync(CancellationToken cancellationToken = default) =>
+        Serialize(await registry.ListAsync(cancellationToken));
+
+    [McpServerTool(Name = "list_events", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
+    [Description("Lists calendar events of the linked accounts for one or more days, in the user's time zone.")]
+    public async Task<string> ListEventsAsync(
+        [Description("First day, yyyy-MM-dd. Default: today.")] string? startDate = null,
+        [Description("Number of days, 1-31. Default: 1.")] int days = 1,
+        [Description("Account name. Default: all accounts.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (days is < 1 or > MaxDays)
+        {
+            throw new McpException($"days must be between 1 and {MaxDays}.");
+        }
+
+        var firstDay = startDate is null ? Today() : ParseDate(startDate, nameof(startDate));
+        var fromUtc = LocalMidnightUtc(firstDay);
+        var toUtc = LocalMidnightUtc(firstDay.AddDays(days));
+
+        var results = await ForEachAccountAsync(account, (provider, ct) => provider.ListEventsAsync(fromUtc, toUtc, ct), cancellationToken);
+        return Serialize(results
+            .SelectMany(r => r.Items.Select(e => new
+            {
+                account = r.Account.Name,
+                subject = e.Subject,
+                start = Local(e.Start),
+                end = Local(e.End),
+                allDay = e.IsAllDay,
+                location = e.Location,
+                sortKey = e.Start,
+            }))
+            .OrderBy(e => e.sortKey)
+            .Select(e => new { e.account, e.subject, e.start, e.end, e.allDay, e.location }));
+    }
+
+    [McpServerTool(Name = "list_emails", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
+    [Description("Lists the most recent inbox emails of the linked accounts, newest first.")]
+    public async Task<string> ListEmailsAsync(
+        [Description("Only unread emails. Default: true.")] bool unreadOnly = true,
+        [Description("Maximum number of emails, 1-50. Default: 10.")] int max = 10,
+        [Description("Account name. Default: all accounts.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        max = Math.Clamp(max, 1, MaxEmails);
+        var results = await ForEachAccountAsync(account, (provider, ct) => provider.ListEmailsAsync(unreadOnly, max, ct), cancellationToken);
+        return Serialize(results
+            .SelectMany(r => r.Items.Select(m => (r.Account, Mail: m)))
+            .OrderByDescending(x => x.Mail.ReceivedAt)
+            .Take(max)
+            .Select(x => new
+            {
+                account = x.Account.Name,
+                id = x.Mail.Id,
+                from = x.Mail.From,
+                subject = x.Mail.Subject,
+                received = Local(x.Mail.ReceivedAt),
+                isRead = x.Mail.IsRead,
+                preview = x.Mail.Preview,
+            }));
+    }
+
+    [McpServerTool(Name = "read_email", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
+    [Description("Reads the full text of one email returned by list_emails.")]
+    public async Task<string> ReadEmailAsync(
+        [Description("Account name, as returned by list_emails.")] string account,
+        [Description("Email id, as returned by list_emails.")] string id,
+        CancellationToken cancellationToken = default)
+    {
+        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
+        var provider = await registry.GetProviderAsync(target, cancellationToken);
+        var mail = await provider.GetEmailAsync(id, cancellationToken);
+        return Serialize(new { account = target.Name, mail.Id, mail.From, mail.Subject, received = Local(mail.ReceivedAt), mail.Body });
+    }
+
+    [McpServerTool(Name = "send_email", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
+    [Description("Sends a plain-text email from one linked account.")]
+    public async Task<string> SendEmailAsync(
+        [Description("Recipient email address.")] string to,
+        [Description("Subject.")] string subject,
+        [Description("Plain-text body.")] string body,
+        [Description("Account to send from. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
+        var provider = await registry.GetProviderAsync(target, cancellationToken);
+        await provider.SendEmailAsync(to, subject, body, cancellationToken);
+        return $"Email sent from '{target.Name}' to {to}.";
+    }
+
+    [McpServerTool(Name = "list_tasks", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Lists open tasks of the linked accounts.")]
+    public async Task<string> ListTasksAsync(
+        [Description("Account name. Default: all accounts.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var results = await ForEachAccountAsync(account, (provider, ct) => provider.ListTasksAsync(ct), cancellationToken);
+        return Serialize(results.SelectMany(r => r.Items.Select(t => new
+        {
+            account = r.Account.Name,
+            t.Id,
+            t.Title,
+            list = t.ListName,
+            due = t.Due?.ToString(DateFormat, CultureInfo.InvariantCulture),
+        })));
+    }
+
+    [McpServerTool(Name = "create_task", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Creates a task in the default task list of one linked account.")]
+    public async Task<string> CreateTaskAsync(
+        [Description("Task title.")] string title,
+        [Description("Due date, yyyy-MM-dd. Optional.")] string? dueDate = null,
+        [Description("Account. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var due = dueDate is null ? (DateOnly?)null : ParseDate(dueDate, nameof(dueDate));
+        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
+        var provider = await registry.GetProviderAsync(target, cancellationToken);
+        var task = await provider.CreateTaskAsync(title, due, cancellationToken);
+        return $"Task '{task.Title}' created in '{target.Name}' ({task.ListName}).";
+    }
+
+    private async Task<List<(AccountInfo Account, IReadOnlyList<T> Items)>> ForEachAccountAsync<T>(
+        string? account,
+        Func<IProductivityProvider, CancellationToken, Task<IReadOnlyList<T>>> query,
+        CancellationToken cancellationToken)
+    {
+        var accounts = AccountSelector.ForRead(await registry.ListAsync(cancellationToken), account);
+
+        // The registry uses one DbContext, which allows no concurrent queries: resolve providers one by one,
+        // then query the accounts in parallel.
+        List<(AccountInfo Account, IProductivityProvider Provider)> targets = [];
+        foreach (var a in accounts)
+        {
+            targets.Add((a, await registry.GetProviderAsync(a, cancellationToken)));
+        }
+
+        var results = await Task.WhenAll(targets.Select(async t => (t.Account, await query(t.Provider, cancellationToken))));
+        return [.. results];
+    }
+
+    private DateOnly Today() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), _zone).DateTime);
+
+    private DateTimeOffset LocalMidnightUtc(DateOnly day) =>
+        new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), _zone), TimeSpan.Zero);
+
+    private string Local(DateTimeOffset utc) =>
+        TimeZoneInfo.ConvertTime(utc, _zone).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+
+    private static DateOnly ParseDate(string value, string parameter) =>
+        DateOnly.TryParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date
+            : throw new McpException($"{parameter} must be a date in the format {DateFormat}.");
+
+    private static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Json);
+}

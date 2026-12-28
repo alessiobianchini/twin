@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin: visual identity</title>
+<style>
+  :root {
+    --void:#07090F; --ink:#0E1320; --graphite:#1B2233;
+    --cyan:#3CF2FF; --violet:#8B5CFF; --magenta:#FF4FD8;
+    --mist:#E6ECF5; --silver:#8A94A8;
+    --sans:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+    --mono:ui-monospace,"Cascadia Code","SF Mono",Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--void); color:var(--mist); font:16px/1.6 var(--sans); }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 28px; }
+  header.hero { position:relative; overflow:hidden; padding:96px 0 84px; border-bottom:1px solid var(--graphite); }
+  header.hero::before { content:""; position:absolute; inset:-40% -10% auto auto; width:640px; height:640px;
+    background:radial-gradient(circle,rgba(139,92,255,.28),transparent 62%); }
+  header.hero::after { content:""; position:absolute; inset:auto auto -45% -12%; width:560px; height:560px;
+    background:radial-gradient(circle,rgba(60,242,255,.20),transparent 62%); }
+  .hero .wrap { position:relative; z-index:1; }
+  .hero img { width:min(420px,78vw); height:auto; display:block; }
+  .tag { margin:28px 0 0; font:600 13px/1 var(--mono); letter-spacing:.28em; text-transform:uppercase; color:var(--cyan); }
+  .hero p { max-width:560px; margin:18px 0 0; color:var(--silver); font-size:18px; }
+  section { padding:64px 0; border-bottom:1px solid var(--graphite); }
+  h2 { margin:0 0 28px; font:600 13px/1 var(--mono); letter-spacing:.28em; text-transform:uppercase; color:var(--silver); }
+  h2 b { color:var(--cyan); margin-right:.9em; font-weight:600; }
+  .grid { display:grid; gap:20px; }
+  .g2 { grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+  .panel { background:var(--ink); border:1px solid var(--graphite); border-radius:16px; padding:32px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; min-height:220px; }
+  .panel.light { background:#EEF2F8; border-color:#EEF2F8; }
+  .panel small { font:12px/1.4 var(--mono); color:var(--silver); letter-spacing:.08em; text-align:center; }
+  .panel.light small { color:#4A5368; }
+  .sw { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; }
+  .sw div { border:1px solid var(--graphite); border-radius:14px; overflow:hidden; background:var(--ink); }
+  .sw i { display:block; height:84px; }
+  .sw span { display:block; padding:12px 14px 14px; font:12px/1.5 var(--mono); color:var(--silver); }
+  .sw strong { display:block; font:600 14px/1.4 var(--sans); color:var(--mist); letter-spacing:0; }
+  .grad { height:84px; background:linear-gradient(135deg,var(--cyan),var(--violet)); }
+  .type { display:grid; gap:18px; }
+  .type .big { font:600 44px/1.1 var(--sans); letter-spacing:.2em; text-transform:uppercase; }
+  .type .mono { font:15px/1.7 var(--mono); color:var(--cyan); }
+  .quote { font:600 28px/1.3 var(--sans); max-width:640px; }
+  .quote em { font-style:normal; background:linear-gradient(90deg,var(--cyan),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  ul.rules { margin:0; padding:0; list-style:none; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+  ul.rules li { padding:16px 18px; background:var(--ink); border:1px solid var(--graphite); border-left:3px solid var(--cyan); border-radius:10px; color:var(--silver); }
+  ul.rules li.no { border-left-color:var(--magenta); }
+  ul.rules b { color:var(--mist); }
+  footer { padding:36px 0 60px; color:var(--silver); font:12px/1.6 var(--mono); letter-spacing:.06em; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="twin-logo.svg" alt="Twin">
+    <p class="tag">You, one step ahead</p>
+    <p>Your digital alter ego: it thinks, writes and decides like you, and always leaves you the last word.</p>
+  </div>
+</header>
+
+<section><div class="wrap">
+  <h2><b>01</b>Mark</h2>
+  <div class="grid g2">
+    <div class="panel"><img src="twin-mark.svg" alt="Twin mark" width="160" height="160"><small>Mark · dark background</small></div>
+    <div class="panel"><img src="twin-logo.svg" alt="Twin logo" width="320"><small>Logo · mark + wordmark</small></div>
+    <div class="panel"><img src="twin-mark.svg" alt="" width="32" height="32"><img src="twin-mark.svg" alt="" width="64" height="64" style="margin-top:-8px"><small>Small sizes · 32 px and 64 px</small></div>
+    <div class="panel light">
+      <img src="twin-logo-light.svg" alt="Twin logo on light" width="320">
+      <small>Light background · outlines only, no glow</small>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2><b>02</b>Colours</h2>
+  <div class="sw">
+    <div><i style="background:#07090F;border-bottom:1px solid #1B2233"></i><span><strong>Void</strong>#07090F · background</span></div>
+    <div><i style="background:#0E1320"></i><span><strong>Ink</strong>#0E1320 · surfaces</span></div>
+    <div><i style="background:#1B2233"></i><span><strong>Graphite</strong>#1B2233 · borders</span></div>
+    <div><i style="background:#3CF2FF"></i><span><strong>Signal Cyan</strong>#3CF2FF · you</span></div>
+    <div><i style="background:#8B5CFF"></i><span><strong>Pulse Violet</strong>#8B5CFF · your twin</span></div>
+    <div><i style="background:#FF4FD8"></i><span><strong>Ion Magenta</strong>#FF4FD8 · rare accent</span></div>
+    <div><i style="background:#E6ECF5"></i><span><strong>Mist</strong>#E6ECF5 · text</span></div>
+    <div><i style="background:#8A94A8"></i><span><strong>Silver</strong>#8A94A8 · secondary text</span></div>
+    <div><i class="grad"></i><span><strong>Gradient</strong>Cyan → Violet · 135°</span></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2><b>03</b>Typography</h2>
+  <div class="type">
+    <div class="big">Twin</div>
+    <div>Titles and interface: system fonts (Segoe UI, system-ui), capitals with wide spacing for short titles.</div>
+    <div class="mono">data, code, labels → ui-monospace / Cascadia Code / SF Mono</div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2><b>04</b>Voice</h2>
+  <p class="quote">Calm, precise. <em>Admits when it does not know.</em> No exclamation marks, no "how can I help you today?".</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2><b>05</b>Rules</h2>
+  <ul class="rules">
+    <li><b>Clear space.</b> At least half a circle's diameter around the mark.</li>
+    <li><b>Minimum size.</b> Mark 16 px, logo 96 px. No glow under 32 px.</li>
+    <li><b>Background.</b> Made for Void and Ink; outlines only on light.</li>
+    <li class="no"><b>Never</b> change or swap the colours of the circles, rotate the mark, or add shadows or outlines.</li>
+    <li class="no"><b>Never</b> put text over the lens or use magenta with the gradient.</li>
+  </ul>
+</div></section>
+
+<footer><div class="wrap">TWIN · VISUAL IDENTITY · v1</div></footer>
+</body>
+</html>

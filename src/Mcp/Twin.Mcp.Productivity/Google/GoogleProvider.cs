@@ -1,0 +1,134 @@
+using System.Globalization;
+using Google.Apis.Calendar.v3;
+using Google.Apis.Gmail.v1;
+using Google.Apis.Gmail.v1.Data;
+using Google.Apis.Tasks.v1;
+using GoogleTask = Google.Apis.Tasks.v1.Data.Task;
+
+namespace Twin.Mcp.Productivity.Google;
+
+/// <summary>Gmail, Google Calendar (primary calendar) and Google Tasks of one account.</summary>
+public sealed class GoogleProvider(GmailService gmail, CalendarService calendar, TasksService tasks, TimeZoneInfo timeZone)
+    : IProductivityProvider
+{
+    private const string DefaultTaskList = "@default";
+
+    public async Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken)
+    {
+        var request = calendar.Events.List("primary");
+        request.TimeMinDateTimeOffset = fromUtc;
+        request.TimeMaxDateTimeOffset = toUtc;
+        request.SingleEvents = true;
+        request.OrderBy = EventsResource.ListRequest.OrderByEnum.StartTime;
+        request.MaxResults = 100;
+        var events = await request.ExecuteAsync(cancellationToken);
+
+        return [.. (events.Items ?? []).Select(e => new CalendarEvent(
+            e.Summary ?? "(untitled)",
+            ToUtc(e.Start),
+            ToUtc(e.End),
+            e.Start?.Date is not null,
+            string.IsNullOrWhiteSpace(e.Location) ? null : e.Location))];
+    }
+
+    public async Task<IReadOnlyList<EmailSummary>> ListEmailsAsync(bool unreadOnly, int max, CancellationToken cancellationToken)
+    {
+        var request = gmail.Users.Messages.List("me");
+        request.LabelIds = "INBOX";
+        request.MaxResults = max;
+        if (unreadOnly)
+        {
+            request.Q = "is:unread";
+        }
+
+        var page = await request.ExecuteAsync(cancellationToken);
+        List<EmailSummary> result = [];
+        foreach (var item in page.Messages ?? [])
+        {
+            var get = gmail.Users.Messages.Get("me", item.Id);
+            get.Format = UsersResource.MessagesResource.GetRequest.FormatEnum.Metadata;
+            get.MetadataHeaders = new[] { "From", "Subject" };
+            var message = await get.ExecuteAsync(cancellationToken);
+            result.Add(new EmailSummary(
+                message.Id,
+                Header(message, "From"),
+                Header(message, "Subject"),
+                Received(message),
+                !(message.LabelIds?.Contains("UNREAD") ?? false),
+                message.Snippet ?? ""));
+        }
+
+        return result;
+    }
+
+    public async Task<EmailDetail> GetEmailAsync(string id, CancellationToken cancellationToken)
+    {
+        var get = gmail.Users.Messages.Get("me", id);
+        get.Format = UsersResource.MessagesResource.GetRequest.FormatEnum.Full;
+        var message = await get.ExecuteAsync(cancellationToken);
+        return new EmailDetail(
+            message.Id,
+            Header(message, "From"),
+            Header(message, "Subject"),
+            Received(message),
+            GoogleMime.ExtractPlainText(message.Payload) ?? message.Snippet ?? "");
+    }
+
+    public Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken) =>
+        gmail.Users.Messages.Send(new Message { Raw = GoogleMime.BuildRawMessage(to, subject, body) }, "me").ExecuteAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken)
+    {
+        var lists = await tasks.Tasklists.List().ExecuteAsync(cancellationToken);
+        List<TaskItem> items = [];
+        foreach (var list in lists.Items ?? [])
+        {
+            var request = tasks.Tasks.List(list.Id);
+            request.ShowCompleted = false;
+            request.MaxResults = 100;
+            var page = await request.ExecuteAsync(cancellationToken);
+            items.AddRange((page.Items ?? []).Select(t => ToTaskItem(t, list.Title ?? "")));
+        }
+
+        return items;
+    }
+
+    public async Task<TaskItem> CreateTaskAsync(string title, DateOnly? due, CancellationToken cancellationToken)
+    {
+        var list = await tasks.Tasklists.Get(DefaultTaskList).ExecuteAsync(cancellationToken);
+        var created = await tasks.Tasks.Insert(new GoogleTask
+        {
+            Title = title,
+            // Google Tasks keeps only the date part of "due".
+            Due = due?.ToString("yyyy-MM-dd'T'00:00:00.000'Z'", CultureInfo.InvariantCulture),
+        }, list.Id).ExecuteAsync(cancellationToken);
+        return ToTaskItem(created, list.Title ?? "");
+    }
+
+    private static TaskItem ToTaskItem(GoogleTask task, string listName) =>
+        new(task.Id, task.Title ?? "", listName,
+            task.Due is { Length: >= 10 } due ? DateOnly.ParseExact(due[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture) : null);
+
+    private DateTimeOffset ToUtc(global::Google.Apis.Calendar.v3.Data.EventDateTime? value)
+    {
+        if (value?.DateTimeDateTimeOffset is { } dateTime)
+        {
+            return dateTime.ToUniversalTime();
+        }
+
+        if (value?.Date is { } date)
+        {
+            // All-day event: midnight in the user's time zone.
+            var midnight = DateTime.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return new DateTimeOffset(midnight, timeZone.GetUtcOffset(midnight)).ToUniversalTime();
+        }
+
+        return DateTimeOffset.MinValue;
+    }
+
+    private static string Header(Message message, string name) =>
+        message.Payload?.Headers?.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
+
+    private static DateTimeOffset Received(Message message) =>
+        message.InternalDate is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : DateTimeOffset.MinValue;
+}

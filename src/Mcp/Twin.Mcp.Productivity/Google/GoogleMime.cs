@@ -1,0 +1,64 @@
+using System.Text;
+using Google.Apis.Gmail.v1.Data;
+
+namespace Twin.Mcp.Productivity.Google;
+
+/// <summary>Builds and reads the RFC 2822 messages that the Gmail API exchanges as base64url.</summary>
+public static class GoogleMime
+{
+    /// <summary>Plain-text UTF-8 message, base64url-encoded for <c>Message.Raw</c>.</summary>
+    /// <exception cref="ArgumentException">The recipient contains a line break (header injection).</exception>
+    public static string BuildRawMessage(string to, string subject, string body)
+    {
+        if (to.Contains('\r') || to.Contains('\n'))
+        {
+            throw new ArgumentException("The recipient must not contain line breaks.", nameof(to));
+        }
+
+        // The subject is encoded as an RFC 2047 word, so line breaks in it cannot add headers.
+        var mime = new StringBuilder()
+            .Append("To: ").Append(to).Append("\r\n")
+            .Append("Subject: =?UTF-8?B?").Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(subject))).Append("?=\r\n")
+            .Append("MIME-Version: 1.0\r\n")
+            .Append("Content-Type: text/plain; charset=utf-8\r\n")
+            .Append("Content-Transfer-Encoding: base64\r\n")
+            .Append("\r\n")
+            .Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(body), Base64FormattingOptions.InsertLineBreaks))
+            .ToString();
+
+        return ToBase64Url(Encoding.UTF8.GetBytes(mime));
+    }
+
+    /// <summary>The first text/plain part of the message, searched depth-first; null when there is none.</summary>
+    public static string? ExtractPlainText(MessagePart? part)
+    {
+        if (part is null)
+        {
+            return null;
+        }
+
+        if (string.Equals(part.MimeType, "text/plain", StringComparison.OrdinalIgnoreCase) && part.Body?.Data is { } data)
+        {
+            return Encoding.UTF8.GetString(FromBase64Url(data));
+        }
+
+        foreach (var child in part.Parts ?? [])
+        {
+            if (ExtractPlainText(child) is { } text)
+            {
+                return text;
+            }
+        }
+
+        return null;
+    }
+
+    private static string ToBase64Url(byte[] bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static byte[] FromBase64Url(string value)
+    {
+        var base64 = value.Replace('-', '+').Replace('_', '/');
+        return Convert.FromBase64String(base64.PadRight(base64.Length + (4 - base64.Length % 4) % 4, '='));
+    }
+}

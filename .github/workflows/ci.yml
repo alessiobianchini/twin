@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # A real Postgres with pgvector for the tests that need one (migrations, vector search, purge).
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TWIN_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=postgres
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Restore
+        run: dotnet restore Twin.slnx
+
+      # Warnings are errors here: the build is expected to stay at 0 warnings.
+      - name: Build
+        run: dotnet build Twin.slnx --no-restore -warnaserror
+
+      # The restore test dumps and restores through the service container, like scripts/backup.ps1 and restore.ps1.
+      - name: Find the Postgres container
+        run: echo "TWIN_TEST_PG_CONTAINER=$(docker ps --filter ancestor=pgvector/pgvector:pg17 --format '{{.Names}}' | head -n1)" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: dotnet test Twin.slnx --no-build --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+
+      # `dotnet list package --vulnerable` exits 0 even when it finds something, so the output is checked.
+      - name: Check for vulnerable packages
+        run: |
+          dotnet list Twin.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+
+      - name: Check that migrations match the model
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --project src/Twin.Brain --no-build
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults
+          retention-days: 7
+
+  # The desktop UI in a real Chromium (Playwright) against the real Brain and a stub model: wrong key, login, chat, review queue,
+  # persona and language. Fails on any console error; screenshots and the Brain log are uploaded when it fails.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TWIN_E2E: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      # A throwaway Postgres with a random password (a service container would need a fixed one in this file).
+      - name: Start Postgres with pgvector
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "TWIN_TEST_POSTGRES=Host=localhost;Port=5432;Username=postgres;Password=$password" >> "$GITHUB_ENV"
+          docker run -d --name e2e-postgres -e POSTGRES_PASSWORD="$password" -p 5432:5432 pgvector/pgvector:pg17
+          for i in $(seq 1 30); do docker exec e2e-postgres pg_isready -U postgres && exit 0; sleep 2; done
+          exit 1
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build
+        run: dotnet build tests/Twin.E2E.Tests -warnaserror
+
+      - name: Install Chromium
+        run: pwsh tests/Twin.E2E.Tests/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
+
+      - name: Browser tests
+        run: dotnet test tests/Twin.E2E.Tests --no-build
+
+      - name: Upload screenshots and logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-screenshots
+          path: tests/Twin.E2E.Tests/bin/Debug/net11.0/e2e-screenshots
+          retention-days: 7
+
+  # Builds the images and starts the stack the way a deployment would: Postgres with pgvector, the Brain (which
+  # migrates its database on start) and the Productivity MCP server. Secrets here are throwaway values.
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      POSTGRES_PASSWORD: ci-throwaway-postgres-password
+      ANTHROPIC_API_KEY: ci-not-a-real-key
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate throwaway secrets
+        run: |
+          echo "TWIN_API_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
+      - name: Compose file is valid
+        run: docker compose config --quiet
+
+      - name: Build and start postgres, brain and productivity
+        run: docker compose up -d --build --wait --wait-timeout 300 postgres brain productivity
+
+      - name: The services answer
+        run: |
+          docker compose ps
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+          # The desktop UI is served by the Brain without a key; the API is not.
+          curl --fail --silent --show-error http://127.0.0.1:8080/ | grep -q '<title>Twin</title>'
+          curl --fail --silent --show-error --head http://127.0.0.1:8080/app.js | grep -qi 'content-security-policy'
+          echo
+          code="$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST http://127.0.0.1:8080/api/chat)"
+          echo "POST /api/chat without a key: $code"
+          test "$code" = "401"
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes

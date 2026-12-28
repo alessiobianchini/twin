@@ -1,0 +1,52 @@
+using System.Text.Json;
+using Twin.Brain.Agent;
+
+namespace Twin.Brain.Tests;
+
+public class ActionSummaryTests
+{
+    private static IReadOnlyDictionary<string, JsonElement> Input(object o) =>
+        JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(JsonSerializer.Serialize(o))!;
+
+    [Fact]
+    public async Task Forgetting_a_fact_shows_the_fact_not_its_id()
+    {
+        var id = Guid.NewGuid();
+
+        var text = await ActionSummary.DescribeAsync("forget", Input(new { id }), g => Task.FromResult<string?>(g == id ? "L'utente ha un amico di nome Dado." : null));
+
+        Assert.Equal("L'utente ha un amico di nome Dado.", text);
+    }
+
+    [Fact]
+    public async Task A_fact_that_cannot_be_found_falls_back_to_the_inputs()
+    {
+        var text = await ActionSummary.DescribeAsync("forget", Input(new { id = Guid.NewGuid() }), _ => Task.FromResult<string?>(null));
+
+        Assert.StartsWith("id: ", text);
+    }
+
+    [Fact]
+    public async Task Other_tools_list_their_inputs_one_per_line()
+    {
+        var text = await ActionSummary.DescribeAsync("send_email", Input(new { to = "marco@example.com", subject = "Ciao", count = 2 }), _ => Task.FromResult<string?>(null));
+
+        Assert.Equal("to: marco@example.com\nsubject: Ciao\ncount: 2", text);
+    }
+
+    [Fact]
+    public async Task Remembering_shows_the_fact_in_full_even_though_the_audit_log_hides_it()
+    {
+        var text = await ActionSummary.DescribeAsync("remember", Input(new { fact = "L'utente ha un partner di nome Letizia." }), _ => Task.FromResult<string?>(null));
+
+        Assert.Equal("L'utente ha un partner di nome Letizia.", text);
+    }
+
+    [Fact]
+    public async Task Long_values_are_cut()
+    {
+        var text = await ActionSummary.DescribeAsync("send_email", Input(new { body = new string('x', 5000) }), _ => Task.FromResult<string?>(null));
+
+        Assert.True(text.Length < 400);
+    }
+}

@@ -1,0 +1,67 @@
+name: Release
+
+# A pushed tag v<major>.<minor>.<patch>[-suffix] publishes the images and creates a release.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: twin-brain, project: src/Twin.Brain/Twin.Brain.csproj, assembly: Twin.Brain }
+          - { image: twin-productivity, project: src/Mcp/Twin.Mcp.Productivity/Twin.Mcp.Productivity.csproj, assembly: Twin.Mcp.Productivity }
+          - { image: twin-telegram, project: src/Channels/Twin.Telegram/Twin.Telegram.csproj, assembly: Twin.Telegram }
+          - { image: twin-inference, project: src/Twin.Inference/Twin.Inference.csproj, assembly: Twin.Inference }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # semver tags: 0.2.0, 0.2 and latest; a pre-release gets only its own tag.
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          flavor: latest=auto
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          build-args: |
+            PROJECT=${{ matrix.project }}
+            ASSEMBLY=${{ matrix.assembly }}
+            VERSION=${{ steps.meta.outputs.version }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          push: true
+
+  release:
+    needs: images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --generate-notes --title "$GITHUB_REF_NAME" $flags
