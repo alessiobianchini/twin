@@ -169,6 +169,8 @@ public class PersonaPromptTests
 
         Assert.Contains("Scrivo breve.", md);
         Assert.Contains("Mimì", md);
+        Assert.StartsWith("# Twin profile", md);
+        Assert.Contains("## Voice", md);
         Assert.Contains("local", md, StringComparison.OrdinalIgnoreCase);
     }
 }
