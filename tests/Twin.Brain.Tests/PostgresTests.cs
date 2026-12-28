@@ -27,6 +27,18 @@ public sealed class PostgresFactAttribute : FactAttribute
     }
 }
 
+/// <summary>A <see cref="PostgresFactAttribute"/> with several cases.</summary>
+public sealed class PostgresTheoryAttribute : TheoryAttribute
+{
+    public PostgresTheoryAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable)))
+        {
+            Skip = $"Set {PostgresFactAttribute.Variable} to a Postgres connection string (with pgvector) to run.";
+        }
+    }
+}
+
 /// <summary>A throwaway database on the test server, migrated like production.</summary>
 public sealed class TestDatabase : IAsyncDisposable
 {
