@@ -10,6 +10,13 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
 {
     private async Task RunAsync(string name, Func<IPage, Task> flow, Func<string, bool>? ignoreConsole = null)
     {
+        // The tests share one Brain and run in any order: a language chosen by one must not reach the next.
+        using (var http = new HttpClient { BaseAddress = new Uri(fixture.Brain.BaseAddress) })
+        {
+            http.DefaultRequestHeaders.Add("X-Twin-Key", fixture.Brain.ApiKey);
+            (await http.PutAsync("/api/settings/language", new StringContent("""{"language":"en"}""", System.Text.Encoding.UTF8, "application/json"))).EnsureSuccessStatusCode();
+        }
+
         await using var context = await fixture.Browser.NewContextAsync(new BrowserNewContextOptions { Locale = "en-US", ServiceWorkers = ServiceWorkerPolicy.Block });
         var page = await context.NewPageAsync();
         page.SetDefaultTimeout(15_000);
