@@ -65,6 +65,10 @@ public class ClaudeStreamingTests
         public static Func<CancellationToken, HttpContent> ThenHang(string body) =>
             ct => new StreamContent(new HangingStream(Encoding.UTF8.GetBytes(body), ct)) { Headers = { { "Content-Type", "text/event-stream" } } };
 
+        /// <summary>The first events, then the connection drops with this exception.</summary>
+        public static Func<CancellationToken, HttpContent> ThenFail(string body, Func<Exception> failure) =>
+            _ => new StreamContent(new FailingStream(Encoding.UTF8.GetBytes(body), failure)) { Headers = { { "Content-Type", "text/event-stream" } } };
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
@@ -99,6 +103,36 @@ public class ClaudeStreamingTests
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, cancellationToken);
             await Task.Delay(Timeout.Infinite, linked.Token);
             return 0;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) => ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private sealed class FailingStream(byte[] head, Func<Exception> failure) : Stream
+    {
+        private int _position;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            if (_position >= head.Length)
+            {
+                throw failure();
+            }
+
+            var count = Math.Min(buffer.Length, head.Length - _position);
+            head.AsMemory(_position, count).CopyTo(buffer);
+            _position += count;
+            return ValueTask.FromResult(count);
         }
 
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) => ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
@@ -264,7 +298,7 @@ public class ClaudeStreamingTests
         var response = await Agent(db, claude, tool, new TurnContext()).ChatAsync(Say("note"), default);
 
         Assert.Equal(0, tool.Runs);
-        Assert.Contains("troncata", response.Reply);
+        Assert.Equal(TurnText.For(null).Truncated, response.Reply);
         await using var check = database.NewContext();
         Assert.Empty(check.Messages.Where(m => m.Role == "assistant"));
     }
@@ -298,5 +332,75 @@ public class ClaudeStreamingTests
 
         await using var check = database.NewContext();
         Assert.Empty(check.Messages.Where(m => m.Role == "assistant"));
+    }
+
+    private static readonly string HalfAnswer = Start() + BlockStart(0, """{"type":"text","text":""}""") + TextDelta(0, "Half");
+
+    public static TheoryData<string> Cuts => new() { "io", "http-io", "early-end" };
+
+    private static FakeClaude Cut(string kind) => new(kind switch
+    {
+        "io" => FakeClaude.ThenFail(HalfAnswer, () => new IOException("The connection was reset.")),
+        "http-io" => FakeClaude.ThenFail(HalfAnswer, () => new HttpIOException(HttpRequestError.ResponseEnded, "The response ended prematurely.")),
+        _ => FakeClaude.Sse(HalfAnswer),
+    });
+
+    [PostgresTheory]
+    [MemberData(nameof(Cuts))]
+    public async Task A_connection_cut_midway_answers_with_the_local_model(string kind)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var db = database.NewContext();
+
+        var response = await Agent(db, Cut(kind), new CountingSendTool(), new TurnContext(), localFallback: true).ChatAsync(Say("hi"), default);
+
+        Assert.StartsWith(LocalChatFallback.ReplyPrefix, response.Reply);
+        await using var check = database.NewContext();
+        Assert.DoesNotContain(check.Messages.Where(m => m.Role == "assistant").Select(m => m.ContentJson).ToList(), c => c.Contains("Half"));
+    }
+
+    [PostgresTheory]
+    [MemberData(nameof(Cuts))]
+    public async Task A_connection_cut_midway_without_a_local_model_is_a_model_failure(string kind)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var db = database.NewContext();
+
+        var exception = await Record.ExceptionAsync(() => Agent(db, Cut(kind), new CountingSendTool(), new TurnContext()).ChatAsync(Say("hi"), default));
+
+        Assert.NotNull(exception);
+        Assert.Equal(TurnFailure.ModelDown, TurnFailure.Describe(exception, cancelled: false));
+    }
+
+    [PostgresFact]
+    public async Task Twins_own_sentences_follow_the_stored_language()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var setup = database.NewContext())
+        {
+            await Twin.Brain.Settings.LanguageSetting.SetAsync(setup, "es", default);
+        }
+
+        var claude = new FakeClaude(FakeClaude.Sse(Start() + TextBlock(0, "x") + End("refusal")));
+        await using var db = database.NewContext();
+
+        var response = await Agent(db, claude, new CountingSendTool(), new TurnContext()).ChatAsync(Say("hi"), default);
+
+        Assert.Equal(TurnText.For("es").Refusal, response.Reply);
+        Assert.Equal("No puedo ayudarte con esta solicitud.", response.Reply);
+    }
+
+    [Fact]
+    public void Every_language_has_its_own_sentences_and_unknown_ones_fall_back_to_English()
+    {
+        var english = TurnText.For(null);
+        Assert.Equal(english, TurnText.For("xx"));
+        foreach (var code in Twin.Brain.Settings.LanguageSetting.Supported.Where(c => c != "en"))
+        {
+            var text = TurnText.For(code);
+            Assert.NotEqual(english.Refusal, text.Refusal);
+            Assert.NotEqual(english.Truncated, text.Truncated);
+            Assert.NotEqual(english.NoAnswer, text.NoAnswer);
+        }
     }
 }

@@ -243,14 +243,14 @@ public sealed class AgentService(
 
             if (stopReason == "refusal")
             {
-                reply = "Non posso aiutarti con questa richiesta.";
+                reply = (await TurnTextAsync(cancellationToken)).Refusal;
                 break;
             }
 
             if (stopReason == "max_tokens" && toolUses.Count > 0)
             {
                 // A truncated tool input can still parse: never run it, and keep it out of the history.
-                reply = "La risposta è stata troncata prima di completare un'azione: riprova con una richiesta più semplice.";
+                reply = (await TurnTextAsync(cancellationToken)).Truncated;
                 break;
             }
 
@@ -337,6 +337,7 @@ public sealed class AgentService(
         var system = personaText is null ? SystemPrompt : SystemPrompt + "\n\n" + personaText;
 
         var budget = TimeSpan.FromSeconds(localFallback.TurnTimeoutSeconds);
+        var noAnswer = (await TurnTextAsync(cancellationToken)).NoAnswer;
         var result = await LocalTurnTimeout.RunAsync(budget, ct => LocalAgentLoop.RunAsync(
             localChat!, system, history, dispatcher.Tools,
             async call =>
@@ -346,7 +347,8 @@ public sealed class AgentService(
             },
             _options.MaxIterations, _options.MaxTokens, ct,
             // Only a client that listens (the streamed endpoint) gets the text as it is written.
-            turn.Progress is null ? null : piece => turn.ReportAsync(new TurnEvent("text", Payload: new { text = piece }))),
+            turn.Progress is null ? null : piece => turn.ReportAsync(new TurnEvent("text", Payload: new { text = piece })),
+            noAnswer),
             new LocalTurnResult($"The local model did not finish within {budget.TotalSeconds:0} seconds, so I stopped. Try again, or ask for something smaller.", []),
             cancellationToken);
 
@@ -422,6 +424,9 @@ public sealed class AgentService(
         await db.SaveChangesAsync(cancellationToken);
         return text;
     }
+
+    private async Task<TurnText> TurnTextAsync(CancellationToken cancellationToken) =>
+        TurnText.For(await Twin.Brain.Settings.LanguageSetting.GetAsync(db, cancellationToken));
 
     /// <summary>The alter-ego block, or null: off, empty, or unreadable. Never stops a turn.</summary>
     private async Task<string?> LoadPersonaTextAsync(CancellationToken cancellationToken)

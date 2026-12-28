@@ -115,6 +115,16 @@ public class LocalAgentLoopTests
     }
 
     [Fact]
+    public async Task An_empty_answer_is_replaced_by_the_given_sentence()
+    {
+        var chat = new ScriptedChat(Reply(""));
+
+        var result = await LocalAgentLoop.RunAsync(chat, "s", Hello, [new EchoTool()], _ => throw new InvalidOperationException(), 5, 100, default, noAnswerReply: "Nada.");
+
+        Assert.Equal("Nada.", result.Reply);
+    }
+
+    [Fact]
     public async Task The_tools_are_declared_but_never_invoked_by_the_client()
     {
         var chat = new ScriptedChat(Reply("ok"));

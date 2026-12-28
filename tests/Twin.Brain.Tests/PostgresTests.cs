@@ -28,6 +28,17 @@ public sealed class PostgresFactAttribute : FactAttribute
 }
 
 /// <summary>A throwaway database on the test server, migrated like production.</summary>
+public sealed class PostgresTheoryAttribute : TheoryAttribute
+{
+    public PostgresTheoryAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable)))
+        {
+            Skip = $"Set {PostgresFactAttribute.Variable} to a Postgres connection string (with pgvector) to run.";
+        }
+    }
+}
+
 public sealed class TestDatabase : IAsyncDisposable
 {
     private readonly string _admin = Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable)!;
