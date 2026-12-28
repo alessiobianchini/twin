@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Twin.Brain.Data;
+using Twin.Brain.Mcp;
+using Twin.Brain.Tools;
 
 namespace Twin.Brain.Memory;
 
@@ -153,6 +155,24 @@ public static class CandidateEndpoints
             }
 
             return Results.Accepted($"/api/memory/import-jobs/{job.Id}", new { jobId = job.Id, results = report });
+        });
+
+        // Reads the mail the user SENT from one linked account (never what they received) and imports its text: local model, review queue.
+        memory.MapPost("/import-mail", async (ImportMail body, HttpContext http, CandidateQueue queue, McpToolHub hub, CancellationToken ct) =>
+        {
+            if (http.RequestServices.GetService<ImportChannel>() is not { } channel)
+            {
+                return Results.Problem("Importing needs a local model (Twin:LocalModel:Provider): the text never goes to the cloud.", statusCode: 409);
+            }
+
+            ITwinTool? tool = null;
+            if (MailImport.Validate(body, out _) is not null)
+            {
+                tool = await hub.FindToolAsync(MailImport.Tool, ct);
+            }
+
+            return await MailImportEndpoint.StartAsync(
+                body, tool, channel, queue, http.RequestServices.GetRequiredService<ImportProgressTracker>(), http.RequestServices.GetRequiredService<ILogger<ImportService>>(), ct);
         });
 
         // Starts an import of pasted text or Markdown. Needs the local model: the text never goes to the cloud.

@@ -35,7 +35,21 @@ public sealed class McpToolHub(
     private readonly ConcurrentDictionary<string, ServerState> _servers = new();
     private readonly ILogger _logger = loggerFactory.CreateLogger<McpToolHub>();
 
-    public async Task<IReadOnlyList<ITwinTool>> GetToolsAsync(CancellationToken cancellationToken)
+    /// <summary>Tools that only a Brain job may call (the memory import), never the model: they would let it read mail in bulk.</summary>
+    public static readonly IReadOnlySet<string> ImportOnlyTools = new HashSet<string> { "list_sent_emails" };
+
+    public static IReadOnlyList<ITwinTool> OfferedToAgent(IEnumerable<ITwinTool> tools) =>
+        [.. tools.Where(t => !ImportOnlyTools.Contains(t.Name))];
+
+    /// <summary>The tools of every server that the agent loop may use. Import-only tools are not among them.</summary>
+    public async Task<IReadOnlyList<ITwinTool>> GetToolsAsync(CancellationToken cancellationToken) =>
+        OfferedToAgent(await GetAllToolsAsync(cancellationToken));
+
+    /// <summary>One tool by name, including the import-only ones; for endpoints of the Brain itself, never for the agent.</summary>
+    public async Task<ITwinTool?> FindToolAsync(string name, CancellationToken cancellationToken) =>
+        (await GetAllToolsAsync(cancellationToken)).FirstOrDefault(t => t.Name == name);
+
+    private async Task<IReadOnlyList<ITwinTool>> GetAllToolsAsync(CancellationToken cancellationToken)
     {
         List<ITwinTool> tools = [];
         foreach (var (name, endpoint) in mcpOptions.Value.Servers)

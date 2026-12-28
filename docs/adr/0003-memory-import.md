@@ -114,5 +114,5 @@ Decisions are numbered across ADRs, continuing from ADR-0002.
 - [x] Import jobs and candidates, review queue (API, desktop UI, Telegram buttons), deduplication, deletion of a job.
 - [x] Phase 1 sources: pasted text and Markdown; Claude, ChatGPT, Telegram and WhatsApp exports; public profile pages; PDF and Word as documents. Deviation from decision 7: job progress is kept in memory and an import does not resume after a restart.
 - [x] Heuristic secret check; export of the memory.
-- [ ] Phase 2 source: mail through the Productivity server, with scope and caps.
+- [x] Phase 2 source: sent mail through the Productivity server (`list_sent_emails`, read only, kept out of the agent's tools), with account, date range and a cap of 200 messages. Quotes, forwards and signatures are removed before extraction. Tested with fakes; not yet tried with a real mailbox. Deviation from decision 8 ("text items with provenance"): the source reference of a mail candidate is the job label, not a message id, because several messages share a piece of text.
 - [ ] Episodic summaries of imported material (summaries of Twin's own conversations exist).

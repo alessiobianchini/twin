@@ -12,6 +12,7 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
     : IProductivityProvider
 {
     private const string DefaultTaskList = "@default";
+    private const int MaxPageSize = 100;
 
     public async Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken)
     {
@@ -72,6 +73,39 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
             Header(message, "Subject"),
             Received(message),
             GoogleMime.ExtractPlainText(message.Payload) ?? message.Snippet ?? "");
+    }
+
+    public async Task<IReadOnlyList<SentEmail>> ListSentEmailsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, int max, CancellationToken cancellationToken)
+    {
+        List<SentEmail> result = [];
+        string? pageToken = null;
+        do
+        {
+            var request = gmail.Users.Messages.List("me");
+            request.LabelIds = "SENT";
+            request.Q = $"after:{fromUtc.ToUnixTimeSeconds()} before:{toUtc.ToUnixTimeSeconds()}";
+            request.MaxResults = Math.Min(max - result.Count, MaxPageSize);
+            request.PageToken = pageToken;
+            var page = await request.ExecuteAsync(cancellationToken);
+            foreach (var item in page.Messages ?? [])
+            {
+                if (result.Count >= max)
+                {
+                    break;
+                }
+
+                var get = gmail.Users.Messages.Get("me", item.Id);
+                get.Format = UsersResource.MessagesResource.GetRequest.FormatEnum.Full;
+                var message = await get.ExecuteAsync(cancellationToken);
+                // Never the preview: it runs the user's words and the quoted ones together, and nothing could tell them apart.
+                result.Add(new SentEmail(message.Id, Received(message), Header(message, "Subject"), GoogleMime.ExtractPlainText(message.Payload) ?? ""));
+            }
+
+            pageToken = page.NextPageToken;
+        }
+        while (pageToken is not null && result.Count < max);
+
+        return result;
     }
 
     public Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken) =>

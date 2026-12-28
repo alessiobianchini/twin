@@ -17,6 +17,9 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
 {
     private const int MaxDays = 31;
     private const int MaxEmails = 50;
+    public const int MaxSentEmails = 200;
+    public const int MaxSentBodyChars = 20_000;
+    private static readonly TimeSpan SentEmailsTimeout = TimeSpan.FromSeconds(90); // under the 100 seconds the Brain's HTTP client waits
     private const string DateFormat = "yyyy-MM-dd";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -98,6 +101,40 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         var provider = await registry.GetProviderAsync(target, cancellationToken);
         var mail = await provider.GetEmailAsync(id, cancellationToken);
         return Serialize(new { account = target.Name, mail.Id, mail.From, mail.Subject, received = Local(mail.ReceivedAt), mail.Body });
+    }
+
+    [McpServerTool(Name = "list_sent_emails", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
+    [Description("Lists emails the user sent from one account, with their text. Used by the memory import, not for the assistant to browse the mailbox.")]
+    public async Task<string> ListSentEmailsAsync(
+        [Description("Account name. Required when several accounts are linked.")] string? account,
+        [Description("First day, yyyy-MM-dd.")] string from,
+        [Description("Last day (included), yyyy-MM-dd.")] string to,
+        [Description("Maximum number of emails, 1-200. Default: 50.")] int max = 50,
+        CancellationToken cancellationToken = default)
+    {
+        var firstDay = ParseDate(from, nameof(from));
+        var lastDay = ParseDate(to, nameof(to));
+        if (lastDay < firstDay)
+        {
+            throw new McpException("to must not be before from.");
+        }
+
+        max = Math.Clamp(max, 1, MaxSentEmails);
+        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
+        var provider = await registry.GetProviderAsync(target, cancellationToken);
+
+        // The whole read is bounded in time, whatever the mailbox size.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(SentEmailsTimeout);
+        var mails = await provider.ListSentEmailsAsync(LocalMidnightUtc(firstDay), LocalMidnightUtc(lastDay.AddDays(1)), max, timeout.Token);
+        return Serialize(mails.Take(max).Select(m => new
+        {
+            account = target.Name,
+            id = m.Id,
+            date = Local(m.SentAt),
+            subject = m.Subject,
+            body = m.Body.Length <= MaxSentBodyChars ? m.Body : m.Body[..MaxSentBodyChars],
+        }));
     }
 
     [McpServerTool(Name = "send_email", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
