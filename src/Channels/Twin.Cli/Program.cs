@@ -56,7 +56,9 @@ async Task<bool> HandleAsync(HttpResponseMessage response)
 
     foreach (var action in chat.PendingActions)
     {
-        Console.Write($"Confirm {action.Tool} {action.InputJson}? [y/N] ");
+        // The readable summary when there is one; the text comes from outside, so control characters are dropped.
+        var shown = TerminalText.Sanitize(string.IsNullOrWhiteSpace(action.Summary) ? action.InputJson : action.Summary);
+        Console.Write($"Confirm {action.Tool}:\n{shown}\n[y/N] ");
         var confirmed = Console.ReadLine()?.Trim().ToLowerInvariant() is "s" or "si" or "sì" or "y" or "yes";
         var verb = confirmed ? "confirm" : "reject";
         if (!await HandleAsync(await http.PostAsync($"/api/actions/{action.Id}/{verb}", content: null)))
