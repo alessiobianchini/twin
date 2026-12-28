@@ -101,6 +101,11 @@ public static class TelegramProtocol
         {
             var lineBreak = remaining.LastIndexOf('\n', maxLength);
             var cut = lineBreak > 0 ? lineBreak : maxLength;
+            if (lineBreak <= 0 && cut > 1 && char.IsLowSurrogate(remaining[cut]))
+            {
+                cut--; // do not split a surrogate pair (emoji)
+            }
+
             AddIfNotBlank(remaining[..cut]);
             remaining = remaining[(lineBreak > 0 ? cut + 1 : cut)..];
         }

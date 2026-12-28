@@ -81,14 +81,10 @@ public sealed record PersonaProfile(
     /// <summary>The profile as a document the user can read and keep.</summary>
     public string ToMarkdown()
     {
-        var titles = new Dictionary<string, string>
-        {
-            ["Voice"] = "Voce", ["Judgment"] = "Giudizio", ["Never"] = "Mai", ["Examples"] = "Esempi",
-        };
-        var lines = new List<string> { "# Profilo di Twin", "" };
+        var lines = new List<string> { "# Twin profile", "" };
         foreach (var (name, entries) in Sections(this))
         {
-            lines.Add($"## {titles[name]}");
+            lines.Add($"## {name}");
             lines.AddRange(entries.Select(e => $"- {e.Text}{(e.LocalOnly ? " (local only)" : "")}"));
             lines.Add("");
         }

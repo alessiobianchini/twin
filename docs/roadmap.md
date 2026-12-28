@@ -37,7 +37,6 @@ These parts are built and covered by automated tests, but not yet proven with re
 
 - Text recognition (OCR) for scanned PDFs
 - Importing the past from mail, with a scope and caps ([ADR-0003](adr/0003-memory-import.md), phase 2)
-- Persona suggestions in the user's language: the lines learned from a chat are written in Italian today
 
 ## Later
 

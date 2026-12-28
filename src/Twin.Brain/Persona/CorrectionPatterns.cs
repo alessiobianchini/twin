@@ -72,17 +72,18 @@ public static partial class CorrectionPatterns
         return kinds;
     }
 
-    /// <summary>The persona line a kind proposes, in Italian like the rest of the profile; null for an unknown kind.</summary>
-    public static (string Section, string Text)? LineFor(string kind)
+    /// <summary>The persona line a kind proposes, in the user's language (English until one is chosen); null for an unknown kind.</summary>
+    public static (string Section, string Text)? LineFor(string kind, string? language)
     {
+        var text = PersonaText.For(language);
         switch (kind)
         {
-            case "drop-period": return ("voice", "Non chiude i messaggi con il punto: lo toglie dalle bozze.");
-            case "drop-exclamation": return ("voice", "Evita il punto esclamativo: nelle bozze lo toglie.");
-            case "shorter": return ("voice", "Preferisce messaggi più corti: quando una bozza è lunga la riscrive in poche parole.");
-            case "lowercase-start": return ("voice", "Comincia i messaggi in minuscolo.");
-            case "drop-emoji": return ("voice", "Toglie le emoji dalle bozze.");
-            case "add-emoji": return ("voice", "Aggiunge una emoji ai messaggi amichevoli.");
+            case "drop-period": return ("voice", text.DropPeriod);
+            case "drop-exclamation": return ("voice", text.DropExclamation);
+            case "shorter": return ("voice", text.Shorter);
+            case "lowercase-start": return ("voice", text.LowercaseStartKept);
+            case "drop-emoji": return ("voice", text.DropEmoji);
+            case "add-emoji": return ("voice", text.AddEmoji);
         }
 
         if (kind.StartsWith(DropWordPrefix, StringComparison.Ordinal))
@@ -90,7 +91,7 @@ public static partial class CorrectionPatterns
             var word = kind[DropWordPrefix.Length..];
             if (word.Length is >= MinWordLength and <= MaxWordLength && Words().Match(word) is { Success: true } m && m.Length == word.Length)
             {
-                return ("never", $"Non usa la parola \"{word}\": quando compare in una bozza la toglie.");
+                return ("never", string.Format(System.Globalization.CultureInfo.InvariantCulture, text.DropWord, word));
             }
         }
 
