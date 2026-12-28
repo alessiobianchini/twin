@@ -17,7 +17,7 @@ are signed in; Revoke signs one out. The language picker (English, Italiano, Esp
 | **Chat** | Talk to Twin. Stop interrupts a reply. "Correct" on a draft teaches Twin how you would have said it. |
 | **To review** | Facts Twin is not sure about (imports, extraction). Accept, edit or reject each; nothing is remembered before you accept. |
 | **Memory** | Every saved fact: search, edit, forget (recoverable for 30 days), find duplicates. Below it, summaries of past conversations. |
-| **Import** | Feed Twin your past: pasted text, a WhatsApp chat export, public profile links. Everything goes through To review. |
+| **Import** | Feed Twin your past: pasted text, a WhatsApp chat export, public profile links, the mail you sent (from a linked account, within the dates and the maximum you choose; quotes and signatures are removed, and it is not yet tried with a real mailbox). Everything goes through To review. |
 | **Persona** | The lines that describe how you speak and decide (Voice, Judgment, Never, Examples), with versions you can restore. "Learn my style" proposes Voice lines from a chat export; the Twin test compares drafts with and without the persona. |
 | **Status** | What is configured and whether each dependency answers (database, tools, embeddings, model), devices, reminders, documents and the autonomy rules. |
 

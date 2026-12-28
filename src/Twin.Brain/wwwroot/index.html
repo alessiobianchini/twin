@@ -116,6 +116,28 @@
           <div class="row"><button class="btn primary" type="submit" id="prof-go" data-i18n="profiles.go"></button></div>
           <ul id="prof-results" class="hint"></ul>
         </form>
+        <form id="mail-form" class="glass panel stack" hidden>
+          <h3 data-i18n="mail.title"></h3>
+          <p class="hint" data-i18n="mail.lead"></p>
+          <div class="row">
+            <label class="label" for="mail-account" data-i18n="mail.account"></label>
+            <select id="mail-account" class="field"></select>
+          </div>
+          <div class="row">
+            <label class="label" for="mail-from" data-i18n="mail.from"></label>
+            <input id="mail-from" class="field" type="date" required>
+          </div>
+          <div class="row">
+            <label class="label" for="mail-to" data-i18n="mail.to"></label>
+            <input id="mail-to" class="field" type="date" required>
+          </div>
+          <div class="row">
+            <label class="label" for="mail-max" data-i18n="mail.max"></label>
+            <input id="mail-max" class="field" type="number" min="1" max="200" value="50" required>
+          </div>
+          <div class="row"><button class="btn primary" type="submit" id="mail-go" data-i18n="mail.go"></button></div>
+          <p id="mail-result" class="hint" hidden></p>
+        </form>
         <div id="import-status" class="glass panel" hidden></div>
       </section>
 

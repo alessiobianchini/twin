@@ -23,6 +23,15 @@ public class ProductivityToolsTests
             return Task.FromResult<IReadOnlyList<CalendarEvent>>(Events);
         }
 
+        public List<SentEmail> SentMail { get; } = [];
+        public List<(DateTimeOffset From, DateTimeOffset To, int Max)> SentQueries { get; } = [];
+
+        public Task<IReadOnlyList<SentEmail>> ListSentEmailsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, int max, CancellationToken cancellationToken)
+        {
+            SentQueries.Add((fromUtc, toUtc, max));
+            return Task.FromResult<IReadOnlyList<SentEmail>>(SentMail);
+        }
+
         public Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken)
         {
             Sent.Add((to, subject, body));
@@ -113,5 +122,84 @@ public class ProductivityToolsTests
 
         Assert.Empty(personal.Sent);
         Assert.Empty(work.Sent);
+    }
+
+    [Fact]
+    public async Task Sent_emails_are_read_from_one_account_over_whole_local_days()
+    {
+        var provider = new FakeProvider();
+        provider.SentMail.Add(new("m1", Now.AddHours(-3), "Ciao", "Testo"));
+
+        var json = await Tools(new FakeRegistry((Personal, provider))).ListSentEmailsAsync("personale", "2026-12-01", "2026-12-03", 20);
+
+        // Rome is UTC+1: the range is [Dec 1 00:00, Dec 4 00:00) local, so the end day is included.
+        var query = Assert.Single(provider.SentQueries);
+        Assert.Equal((new DateTimeOffset(2026, 11, 30, 23, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 3, 23, 0, 0, TimeSpan.Zero), 20), query);
+        using var doc = JsonDocument.Parse(json);
+        var item = Assert.Single(doc.RootElement.EnumerateArray());
+        Assert.Equal("m1", item.GetProperty("id").GetString());
+        Assert.Equal("Testo", item.GetProperty("body").GetString());
+        Assert.Equal("2026-12-21T06:00:00+01:00", item.GetProperty("date").GetString());
+    }
+
+    [Fact]
+    public async Task Sent_emails_are_capped_at_the_hard_limit()
+    {
+        var provider = new FakeProvider();
+
+        await Tools(new FakeRegistry((Personal, provider))).ListSentEmailsAsync("personale", "2026-12-01", "2026-12-03", 5000);
+
+        Assert.Equal(ProductivityTools.MaxSentEmails, Assert.Single(provider.SentQueries).Max);
+        Assert.Equal(200, ProductivityTools.MaxSentEmails);
+    }
+
+    [Fact]
+    public async Task A_long_sent_email_body_is_cut()
+    {
+        var provider = new FakeProvider();
+        provider.SentMail.Add(new("m1", Now, "Lungo", new string('x', ProductivityTools.MaxSentBodyChars + 500)));
+
+        var json = await Tools(new FakeRegistry((Personal, provider))).ListSentEmailsAsync("personale", "2026-12-01", "2026-12-03");
+
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(ProductivityTools.MaxSentBodyChars, doc.RootElement[0].GetProperty("body").GetString()!.Length);
+    }
+
+    [Theory]
+    [InlineData("2026-12-05", "2026-12-01")]
+    [InlineData("ieri", "2026-12-01")]
+    [InlineData("2026-12-01", "domani")]
+    public async Task Invalid_sent_email_dates_are_reported_to_the_model(string from, string to)
+    {
+        var provider = new FakeProvider();
+
+        await Assert.ThrowsAsync<McpException>(() => Tools(new FakeRegistry((Personal, provider))).ListSentEmailsAsync("personale", from, to));
+
+        Assert.Empty(provider.SentQueries);
+    }
+
+    [Fact]
+    public async Task Sent_emails_need_an_account_when_several_are_linked()
+    {
+        var personal = new FakeProvider();
+        var work = new FakeProvider();
+
+        await Assert.ThrowsAsync<McpException>(() =>
+            Tools(new FakeRegistry((Personal, personal), (Work, work))).ListSentEmailsAsync(null, "2026-12-01", "2026-12-03"));
+
+        Assert.Empty(personal.SentQueries);
+        Assert.Empty(work.SentQueries);
+    }
+
+    [Fact]
+    public async Task Sent_emails_tool_is_read_only()
+    {
+        var method = typeof(ProductivityTools).GetMethod(nameof(ProductivityTools.ListSentEmailsAsync))!;
+        var attribute = (ModelContextProtocol.Server.McpServerToolAttribute)Attribute.GetCustomAttribute(method, typeof(ModelContextProtocol.Server.McpServerToolAttribute))!;
+
+        Assert.Equal("list_sent_emails", attribute.Name);
+        Assert.True(attribute.ReadOnly);
+        Assert.True(attribute.OpenWorld);
+        await Task.CompletedTask;
     }
 }

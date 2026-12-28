@@ -165,6 +165,7 @@ setInterval(() => { if (!$('app').hidden) pollReminders(); }, 30000);
 function show(view) {
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'view-' + view; });
+  if (view === 'import') loadMailForm();
   if (view === 'review') loadCandidates();
   if (view === 'memory') { loadFacts(true); loadEpisodes(); }
   if (view === 'persona') { loadPersona(); loadTtestScores(); }
@@ -455,6 +456,31 @@ $('profiles-form').addEventListener('submit', async (ev) => {
     if (!(e instanceof AuthError)) { if (e.data && e.data.results) show(e.data.results); else toast(e.message, true); }
   }
   $('prof-go').disabled = false;
+});
+/* Mail the user sent: the form is shown only when the accounts server answers and at least one account is linked. */
+async function loadMailForm() {
+  const form = $('mail-form'); form.hidden = true;
+  let r;
+  try { r = await api('/accounts'); } catch { return; }
+  if (!r.available || !r.accounts.length) return;
+  const select = $('mail-account'); const previous = select.value;
+  select.replaceChildren(...r.accounts.map((a) => h('option', { value: a.name }, a.name + ' (' + a.provider + ')')));
+  if (previous) select.value = previous;
+  const day = (d) => d.toLocaleDateString('sv-SE');
+  if (!$('mail-to').value) $('mail-to').value = day(new Date());
+  if (!$('mail-from').value) { const d = new Date(); d.setFullYear(d.getFullYear() - 1); $('mail-from').value = day(d); }
+  form.hidden = false;
+}
+$('mail-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('mail-go').disabled = true;
+  try {
+    const r = await api('/memory/import-mail', { method: 'POST', body: { account: $('mail-account').value, from: $('mail-from').value, to: $('mail-to').value, max: Number($('mail-max').value) } });
+    const result = $('mail-result'); result.hidden = false;
+    result.textContent = t('mail.started', { used: r.used, found: r.found, skipped: r.skipped });
+    pollImport(r.jobId);
+  } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
+  $('mail-go').disabled = false;
 });
 async function pollImport(jobId) {
   const box = $('import-status'); box.hidden = false;

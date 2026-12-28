@@ -10,6 +10,9 @@ public sealed record EmailSummary(string Id, string From, string Subject, DateTi
 
 public sealed record EmailDetail(string Id, string From, string Subject, DateTimeOffset ReceivedAt, string Body);
 
+/// <summary>An email the user sent (plain text). Used only by the memory import, never offered to the agent.</summary>
+public sealed record SentEmail(string Id, DateTimeOffset SentAt, string Subject, string Body);
+
 public sealed record TaskItem(string Id, string Title, string ListName, DateOnly? Due);
 
 /// <summary>One linked account of one suite. All times are UTC.</summary>
@@ -18,6 +21,10 @@ public interface IProductivityProvider
     Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken);
     Task<IReadOnlyList<EmailSummary>> ListEmailsAsync(bool unreadOnly, int max, CancellationToken cancellationToken);
     Task<EmailDetail> GetEmailAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>Emails in the Sent folder with <paramref name="fromUtc"/> &lt;= sent &lt; <paramref name="toUtc"/>, newest first, at most <paramref name="max"/>.</summary>
+    Task<IReadOnlyList<SentEmail>> ListSentEmailsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, int max, CancellationToken cancellationToken);
+
     Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken);
     Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken);
     Task<TaskItem> CreateTaskAsync(string title, DateOnly? due, CancellationToken cancellationToken);

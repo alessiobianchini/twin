@@ -15,7 +15,7 @@ Where Twin is and what comes next. Work is tracked as [issues](https://github.co
 
 - **Core:** agent loop on Claude or a local model, tool policy with confirmations, audit log, streaming replies (local model), status and health alerts.
 - **Memory:** facts with provenance, expiry and history; review queue; duplicates; past conversations; documents (Markdown, text, Word, PDF).
-- **Import:** pasted text, chat exports (Claude, ChatGPT, Telegram, WhatsApp), public profile pages.
+- **Import:** pasted text, chat exports (Claude, ChatGPT, Telegram, WhatsApp), public profile pages, sent mail (Gmail and Microsoft, scope and caps; tested with fakes only).
 - **Persona:** versioned profile, interview, style learned from a chat, corrections, Twin test.
 - **Autonomy:** per-tool rules, daily digest, undo.
 - **Channels:** installable desktop web app in five languages, Telegram bot, command line.
@@ -30,6 +30,7 @@ These parts are built and covered by automated tests, but not yet proven with re
 - Remote access over Tailscale, following the [deploy guide](deploy.md#remote-access-with-tailscale)
 - Installing the desktop app as a PWA in Chrome and Edge
 - Importing a profile page built with JavaScript, with the optional browser image
+- Importing sent mail from a real Gmail and a real Microsoft mailbox
 
 **1.0 means** these are done and a second person has installed Twin from the docs alone.
 
@@ -37,7 +38,6 @@ These parts are built and covered by automated tests, but not yet proven with re
 
 - Streaming replies with Claude (they stream with a local model today)
 - Text recognition (OCR) for scanned PDFs
-- Importing the past from mail, with a scope and caps ([ADR-0003](adr/0003-memory-import.md), phase 2)
 - Persona suggestions in the user's language: the lines learned from a chat are written in Italian today
 
 ## Later

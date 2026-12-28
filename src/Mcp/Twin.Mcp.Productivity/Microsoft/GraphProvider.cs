@@ -8,6 +8,7 @@ namespace Twin.Mcp.Productivity.Microsoft;
 public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvider
 {
     // Ask Graph for UTC so every DateTimeTimeZone value can be parsed the same way.
+    private const int MaxPageSize = 50;
     private const string PreferUtc = "outlook.timezone=\"UTC\"";
 
     public async Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken)
@@ -61,6 +62,43 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
         }, cancellationToken) ?? throw new InvalidOperationException($"Email {id} not found.");
 
         return new EmailDetail(message.Id!, Sender(message), message.Subject ?? "", message.ReceivedDateTime ?? DateTimeOffset.MinValue, message.Body?.Content ?? "");
+    }
+
+    public async Task<IReadOnlyList<SentEmail>> ListSentEmailsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, int max, CancellationToken cancellationToken)
+    {
+        const string Format = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        var messages = graph.Me.MailFolders["sentitems"].Messages;
+        var page = await messages.GetAsync(request =>
+        {
+            request.QueryParameters.Top = Math.Min(max, MaxPageSize);
+            request.QueryParameters.Select = ["id", "subject", "sentDateTime", "body"];
+            request.QueryParameters.Orderby = ["sentDateTime desc"];
+            request.QueryParameters.Filter =
+                $"sentDateTime ge {fromUtc.UtcDateTime.ToString(Format, invariant)} and sentDateTime lt {toUtc.UtcDateTime.ToString(Format, invariant)}";
+            request.Headers.Add("Prefer", "outlook.body-content-type=\"text\"");
+        }, cancellationToken);
+
+        List<SentEmail> result = [];
+        while (page is not null)
+        {
+            foreach (var m in page.Value ?? [])
+            {
+                if (result.Count < max)
+                {
+                    result.Add(new SentEmail(m.Id!, m.SentDateTime ?? DateTimeOffset.MinValue, m.Subject ?? "", m.Body?.Content ?? ""));
+                }
+            }
+
+            if (result.Count >= max || page.OdataNextLink is not { Length: > 0 } next)
+            {
+                break;
+            }
+
+            page = await messages.WithUrl(next).GetAsync(request => request.Headers.Add("Prefer", "outlook.body-content-type=\"text\""), cancellationToken);
+        }
+
+        return result;
     }
 
     public Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken) =>

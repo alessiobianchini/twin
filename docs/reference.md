@@ -75,7 +75,7 @@ $bytes = New-Object byte[] 32
 dotnet user-secrets set "Parameters:token-encryption-key" ([Convert]::ToBase64String($bytes)) --project src/Twin.AppHost
 ```
 
-Tools: `list_accounts`, `connect_microsoft_account`, `connect_google_account`, `list_events`, `list_emails`, `read_email`, `send_email` (needs confirmation), `list_tasks`, `create_task`.
+Tools: `list_accounts`, `connect_microsoft_account`, `connect_google_account`, `list_events`, `list_emails`, `read_email`, `send_email` (needs confirmation), `list_tasks`, `create_task`. `list_sent_emails` also exists, but only the Brain's mail import calls it: it is not offered to the model (see [Import from sent mail](#import-from-sent-mail)).
 Tokens are stored in Postgres encrypted with AES-256-GCM; changing `token-encryption-key` means linking the accounts again.
 
 ### Microsoft accounts
@@ -258,6 +258,18 @@ Reading is always free, risky actions (sending an email) always ask, and writes 
 
 Under each fresh reply in the chat, **Correct** lets you rewrite the draft the way you would have written it. The pair is kept in your own database (never sent to a model) and Twin reads fixed habits from it: final period or `!` removed, text shortened, lowercase start, emoji added or removed, a word you keep cutting. After **three** corrections of the same kind a suggestion appears in Persona with the examples as evidence; **Add to profile** (you can edit the line first) saves a new persona version, **No** changes nothing and the same habit is not proposed again. Nothing is collected while the alter ego is off, and *Forget my personality* also deletes the corrections. API: `POST /api/persona/corrections`, `GET /api/persona/suggestions`, `POST /api/persona/suggestions/{id}/accept|reject`, `DELETE /api/persona/corrections`.
 
+## Import from sent mail
+
+In Import, the **From sent mail** form appears when an account is linked and the accounts server answers. Pick the account, a first and a last day and a maximum number of messages (1 to 200, default 50), and start. Only mail **you sent** is read (the Sent folder of Gmail or Outlook), never what you received: your own words describe you, other people's text does not. The local model proposes facts that wait in the review queue; nothing is saved without your yes, and there is no cloud fallback (without `Twin:LocalModel:Provider` the import answers 409).
+
+Before extraction each message is reduced to what you wrote: quoted lines (`>`), reply headers (`On ... wrote:`, `Il giorno ... ha scritto:`, and the Spanish, French and German forms), `-----Original Message-----` and forwarded-message markers, Outlook-style `From:` / `Sent:` header blocks, the `-- ` signature delimiter and "Sent from my iPhone" lines are cut. A message with nothing left, or under 30 characters, is skipped. Each message is cut at 20,000 characters, a request is limited to 3 minutes and to a range of about ten years, and the text of one import is capped like any other (200,000 characters). The job is labelled `mail <account> <from>..<to>`, shows the usual progress, and can be deleted like any import.
+
+Mail text is not stored or logged: the log and the audit hold counts and job ids only, and the review queue shows the usual 200-character excerpt. No new permission is needed (`gmail.readonly`, `Mail.Read`); nothing is written to the mailbox. The tool `list_sent_emails` is kept out of what the model is offered, so it cannot be used to read the mailbox in bulk.
+
+API: `POST /api/memory/import-mail` with `{ "account": "gmail", "from": "2026-01-01", "to": "2026-03-31", "max": 100 }` answers 202 with `{ jobId, found, used, skipped }`; follow it with `GET /api/memory/import-jobs/{id}`. Wrong fields are a validation problem (400), no local model is 409, an unknown account is 409 with the reason, an unreachable accounts server is 503, and a range with no usable mail is 422 and creates no job.
+
+**Status:** tested with fakes (the quote stripping, the Gmail and Graph requests over a fake HTTP server, the endpoint with a fake tool). It has not been tried against a real mailbox yet.
+
 ## Import from public profile links
 
 In Import, paste links to **your own** public profiles (one per line, at most 10): GitHub (read through its public API: bio, location, own repositories, profile README), GitLab (`gitlab.com/<user>`: bio, job, location, own projects), Mastodon (`https://<server>/@<user>`: bio and profile fields, through the server's public API), Stack Overflow (`stackoverflow.com/users/<id>`: name, location, about me, website, through the public Stack Exchange API) or any public https page or PDF such as a personal site, a blog or a CV. The Brain downloads them, the local model proposes facts, and you review them in the queue like any import; nothing is stored without your yes. API: `POST /api/memory/import-profiles` with `{ "urls": [...] }`.
@@ -270,7 +282,7 @@ In Import, paste links to **your own** public profiles (one per line, at most 10
 
 Facts proposed by an extractor or an import ([ADR-0003](adr/0003-memory-import.md)) wait here and become memory only when you accept them. `GET /api/memory/candidates` lists the pending ones with a short source excerpt (200 characters at most, cleared once reviewed); `POST /api/memory/candidates/{id}/accept` (optional `{"text": "edited fact"}`) saves a confirmed fact, `POST .../reject` discards it, `DELETE /api/memory/import-jobs/{id}` removes a whole import with its candidates and accepted facts. Candidates that repeat a known fact are not queued, and texts that look like secrets are refused. On Telegram, `/memories` shows the pending candidates five at a time with Remember / Discard buttons.
 
-Importing pasted text or Markdown: `POST /api/memory/import-jobs` with `{"text": "...", "label": "bio"}` (up to 200,000 characters; needs `Twin:LocalModel:Provider`, otherwise 409 because the text never goes to the cloud). For a chat export send the file content as `text` with `"kind": "claude" | "chatgpt" | "telegram"` (Telegram also needs `"me": "<your name in the export>"`, up to 20 MB): only your own messages are read, never the assistant's or other people's. Only the first 200 pieces (about 240,000 characters) of what you wrote are analysed. The local model reads it in pieces, in the background, and proposes facts to the queue above; `GET /api/memory/import-jobs/{id}` shows progress (it is kept in memory, and an import does not resume after a Brain restart). The raw text is not stored. Mail is not importable yet.
+Importing pasted text or Markdown: `POST /api/memory/import-jobs` with `{"text": "...", "label": "bio"}` (up to 200,000 characters; needs `Twin:LocalModel:Provider`, otherwise 409 because the text never goes to the cloud). For a chat export send the file content as `text` with `"kind": "claude" | "chatgpt" | "telegram"` (Telegram also needs `"me": "<your name in the export>"`, up to 20 MB): only your own messages are read, never the assistant's or other people's. Only the first 200 pieces (about 240,000 characters) of what you wrote are analysed. The local model reads it in pieces, in the background, and proposes facts to the queue above; `GET /api/memory/import-jobs/{id}` shows progress (it is kept in memory, and an import does not resume after a Brain restart). The raw text is not stored. Mail you sent is imported separately, see below.
 
 ## API
 
