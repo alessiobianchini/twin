@@ -78,6 +78,28 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
     });
 
     [E2EFact]
+    public Task A_long_email_is_shown_whole_and_the_buttons_stay_in_view() => RunAsync("long-email", async page =>
+    {
+        var body = string.Join("\n", Enumerable.Range(1, 200).Select(i => $"Line {i} of the email.")) + "\nLAST LINE <b>not bold</b>";
+        var turn = new
+        {
+            conversationId = Guid.NewGuid(), reply = "Shall I send it?",
+            pendingActions = new[] { new { id = Guid.NewGuid(), tool = "send_email", inputJson = "{}", summary = "to: marta@example.com\nbody: " + body } },
+        };
+        await page.RouteAsync("**/api/chat/stream", route => route.FulfillAsync(new RouteFulfillOptions
+        {
+            ContentType = "text/event-stream", Body = "event: done\ndata: " + System.Text.Json.JsonSerializer.Serialize(turn) + "\n\n",
+        }));
+        await SignInAsync(page);
+
+        await page.Locator("#input").FillAsync("Write to Marta");
+        await page.Locator("#send").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#log .action pre")).ToContainTextAsync("LAST LINE <b>not bold</b>");
+        await Assertions.Expect(page.Locator("#log .action .btn.primary")).ToBeInViewportAsync();
+    });
+
+    [E2EFact]
     public Task Linking_a_google_account_says_so_when_the_accounts_server_is_down() => RunAsync("accounts", async page =>
     {
         await SignInAsync(page);
