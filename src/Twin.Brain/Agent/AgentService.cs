@@ -217,7 +217,7 @@ public sealed class AgentService(
             BetaMessage response;
             try
             {
-                response = await client!.Beta.Messages.Create(BuildParams(messages, dispatcher, personaText), cancellationToken: cancellationToken);
+                response = await StreamMessageAsync(BuildParams(messages, dispatcher, personaText), cancellationToken);
             }
             catch (Exception ex) when (localFallback is not null && ClaudeFailure.ShouldFallBack(ex, cancellationToken))
             {
@@ -289,6 +289,32 @@ public sealed class AgentService(
         }
 
         return new ChatResponse(conversationId, reply, pending);
+    }
+
+    /// <summary>
+    /// One model call on the streaming API. The text is reported as it is written, to a client that listens; the result is the
+    /// whole message the SDK builds from the stream, so tool calls, thinking blocks and the stored content are what a
+    /// non-streamed call would give. A stream that fails or is cut short throws, so nothing half-written is ever stored or run.
+    /// </summary>
+    private async Task<BetaMessage> StreamMessageAsync(MessageCreateParams parameters, CancellationToken cancellationToken)
+    {
+        var events = client!.Beta.Messages.CreateStreaming(parameters, cancellationToken);
+        return await ReportText(events, cancellationToken).Aggregate();
+    }
+
+    private async IAsyncEnumerable<BetaRawMessageStreamEvent> ReportText(
+        IAsyncEnumerable<BetaRawMessageStreamEvent> events, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var e in events.WithCancellation(cancellationToken))
+        {
+            // Only answer text: thinking and tool input deltas are other delta types and never reach the client.
+            if (turn.Progress is not null && e.TryPickContentBlockDelta(out var block) && block.Delta.TryPickText(out var text) && text.Text.Length > 0)
+            {
+                await turn.ReportAsync(new TurnEvent("text", Payload: new { text = text.Text }));
+            }
+
+            yield return e;
+        }
     }
 
     /// <summary>One turn on the local model with tools. What it said and did is stored in the same format Claude turns use.</summary>
