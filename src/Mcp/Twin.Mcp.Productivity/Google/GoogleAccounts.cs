@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Auth.OAuth2.Flows;
+using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Calendar.v3;
 using Google.Apis.Gmail.v1;
 using Google.Apis.Services;
@@ -55,7 +56,7 @@ public sealed class GoogleAccounts(
             throw new McpException("Google accounts are not configured: set the google-client-id and google-client-secret parameters.");
         }
 
-        name = await AccountNames.EnsureAvailableAsync(name, scopes, cancellationToken);
+        name = await AccountNames.EnsureAvailableAsync(name, scopes, cancellationToken, relink: ProviderName);
 
         var request = _flow.Value.CreateAuthorizationCodeRequest(Google.RedirectUri);
         request.State = states.Create(name);
@@ -78,33 +79,57 @@ public sealed class GoogleAccounts(
             return (false, "Sign-in was cancelled or refused.");
         }
 
+        // The token is kept aside until the address is checked: signing in with another one must not replace the token of this account.
+        var pending = $"pending-{Guid.NewGuid():N}";
         try
         {
-            var token = await _flow.Value.ExchangeCodeForTokenAsync(name, code, Google.RedirectUri, cancellationToken);
-            var gmail = new GmailService(Initializer(new UserCredential(_flow.Value, name, token)));
+            var token = await _flow.Value.ExchangeCodeForTokenAsync(pending, code, Google.RedirectUri, cancellationToken);
+            var gmail = new GmailService(Initializer(new UserCredential(_flow.Value, pending, token)));
             var profile = await gmail.Users.GetProfile("me").ExecuteAsync(cancellationToken);
 
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ProductivityDbContext>();
-            db.Accounts.Add(new LinkedAccount
+            var existing = await db.Accounts.AsNoTracking().SingleOrDefaultAsync(a => a.Name == name, cancellationToken);
+            if (existing is not null &&
+                (AccountNames.TakenProblem(name, existing.Provider, ProviderName) ?? RelinkProblem(name, existing.Username, profile.EmailAddress)) is { } problem)
             {
-                Id = Guid.CreateVersion7(),
-                Name = name,
-                Provider = ProviderName,
-                Username = profile.EmailAddress,
-                AuthenticationRecord = "",
-                CreatedAt = time.GetUtcNow(),
-            });
-            await db.SaveChangesAsync(cancellationToken);
+                return (false, problem);
+            }
+
+            await dataStore.StoreAsync(name, token);
+            if (existing is null)
+            {
+                db.Accounts.Add(new LinkedAccount
+                {
+                    Id = Guid.CreateVersion7(),
+                    Name = name,
+                    Provider = ProviderName,
+                    Username = profile.EmailAddress,
+                    AuthenticationRecord = "",
+                    CreatedAt = time.GetUtcNow(),
+                });
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            _providers.TryRemove(name, out _); // it holds the old token
             logger.LogInformation("Linked Google account {Account} ({Username})", name, profile.EmailAddress);
             return (true, $"Account '{name}' linked. You can close this page.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Linking Google account {Account} failed", name);
-            return (false, "Linking failed. Ask Twin to try again.");
+            return (false, ProviderErrors.Explain(name, ex) ?? "Linking failed. Ask Twin to try again.");
+        }
+        finally
+        {
+            await dataStore.DeleteAsync<TokenResponse>(pending);
         }
     }
+
+    public static string? RelinkProblem(string name, string linkedAddress, string signedInAddress) =>
+        string.Equals(linkedAddress, signedInAddress, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : $"'{name}' is linked to {linkedAddress}: sign in with that address, or choose another name.";
 
     public async Task<GoogleProvider> GetProviderAsync(LinkedAccount account, CancellationToken cancellationToken)
     {

@@ -13,6 +13,7 @@ public class ProductivityToolsTests
 
     private sealed class FakeProvider : IProductivityProvider
     {
+        public Exception? Failure { get; init; }
         public List<CalendarEvent> Events { get; } = [];
         public List<(DateTimeOffset From, DateTimeOffset To)> EventQueries { get; } = [];
         public List<(string To, string Subject, string Body)> Sent { get; } = [];
@@ -20,6 +21,11 @@ public class ProductivityToolsTests
         public Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken)
         {
             EventQueries.Add((fromUtc, toUtc));
+            if (Failure is not null)
+            {
+                throw Failure;
+            }
+
             return Task.FromResult<IReadOnlyList<CalendarEvent>>(Events);
         }
 
@@ -89,6 +95,16 @@ public class ProductivityToolsTests
         Assert.Equal(["Standup", "Palestra"], events.Select(e => e.GetProperty("subject").GetString()));
         Assert.Equal("lavoro", events[0].GetProperty("account").GetString());
         Assert.StartsWith("2026-12-21T10:00:00+01:00", events[0].GetProperty("start").GetString());
+    }
+
+    [Fact]
+    public async Task A_refusal_with_a_known_cause_is_told_to_the_model()
+    {
+        var provider = new FakeProvider { Failure = ProviderErrorsTests.Google("calendar", System.Net.HttpStatusCode.Forbidden, "accessNotConfigured") };
+
+        var error = await Assert.ThrowsAsync<McpException>(() => Tools(new FakeRegistry((Personal, provider))).ListEventsAsync());
+
+        Assert.Contains("Google Calendar API is not enabled", error.Message);
     }
 
     [Theory]

@@ -7,8 +7,9 @@ namespace Twin.Mcp.Productivity;
 
 public static partial class AccountNames
 {
-    /// <summary>Normalizes a new account name and checks that it is valid and not taken.</summary>
-    public static async Task<string> EnsureAvailableAsync(string name, IServiceScopeFactory scopes, CancellationToken cancellationToken)
+    /// <summary>Normalizes an account name and checks that it is valid and not taken.</summary>
+    /// <param name="relink">A provider whose accounts may be linked again under the same name, when their sign-in expired.</param>
+    public static async Task<string> EnsureAvailableAsync(string name, IServiceScopeFactory scopes, CancellationToken cancellationToken, string? relink = null)
     {
         name = name.Trim().ToLowerInvariant();
         if (!Pattern().IsMatch(name))
@@ -18,13 +19,12 @@ public static partial class AccountNames
 
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ProductivityDbContext>();
-        if (await db.Accounts.AnyAsync(a => a.Name == name, cancellationToken))
-        {
-            throw new McpException($"An account named '{name}' is already linked.");
-        }
-
-        return name;
+        var existing = await db.Accounts.Where(a => a.Name == name).Select(a => a.Provider).SingleOrDefaultAsync(cancellationToken);
+        return TakenProblem(name, existing, relink) is { } problem ? throw new McpException(problem) : name;
     }
+
+    public static string? TakenProblem(string name, string? existingProvider, string? relink) =>
+        existingProvider is null || existingProvider == relink ? null : $"An account named '{name}' is already linked.";
 
     [GeneratedRegex("^[a-z0-9-]{1,32}$")]
     private static partial Regex Pattern();
