@@ -24,6 +24,13 @@ RUN if [ "$WITH_BROWSER" = "true" ]; then \
       && apt-get install -y --no-install-recommends /tmp/chrome.deb \
       && rm -rf /tmp/chrome.deb /var/lib/apt/lists/*; \
     fi
+# Optional (docker compose: TWIN_WITH_OCR=true): Tesseract for scanned PDFs, at /usr/bin/tesseract, with the five languages of the interface. Adds about 70 MB.
+ARG WITH_OCR=false
+RUN if [ "$WITH_OCR" = "true" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends \
+        tesseract-ocr tesseract-ocr-eng tesseract-ocr-ita tesseract-ocr-spa tesseract-ocr-fra tesseract-ocr-deu \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 WORKDIR /app
 COPY --from=build /out .
 # The base image ships a non-root user: never run the services as root.

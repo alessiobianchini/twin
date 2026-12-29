@@ -37,7 +37,7 @@ public static class DocumentEndpoints
 
             try
             {
-                var text = await DocumentReader.ReadTextAsync(name, request.Body, ct);
+                var text = await DocumentReader.ReadTextAsync(name, request.Body, ct, ocr: request.HttpContext.RequestServices.GetService<IOcrEngine>());
                 return Results.Ok(await store.IngestAsync(name, text, ct));
             }
             catch (Exception ex) when (ex is DocumentLimitException or IOException)

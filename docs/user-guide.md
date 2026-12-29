@@ -31,7 +31,7 @@ are signed in; Revoke signs one out. The language picker (English, Italiano, Esp
 - **Export (.md)** on the Memory screen saves every fact, with its date, source and end date, as one Markdown file you can keep or give to another tool.
 - To install Twin as an app, use the browser's install button on the address bar (Chrome and Edge); the app only caches its own pages, never your data.
 - **Documents** (Status): add Markdown or text files and ask about them; answers cite `[document > section]`. Deleting a document removes it from recall.
-  Two shortcuts: send a `.md`, `.txt`, `.docx` or `.pdf` file to the Telegram bot, or set `Documents:WatchFolder` (see the [reference](reference.md#documents)) and every `.md`, `.txt`, `.docx` or `.pdf` file you drop in that folder is added within a minute (a scanned PDF without a text layer is reported, not added).
+  Two shortcuts: send a `.md`, `.txt`, `.docx` or `.pdf` file to the Telegram bot, or set `Documents:WatchFolder` (see the [reference](reference.md#documents)) and every `.md`, `.txt`, `.docx` or `.pdf` file you drop in that folder is added within a minute (a scanned PDF is added only if [OCR](reference.md#documents) is set up, otherwise it is reported).
 - **Past conversations**: with a local model, finished conversations are summarised once so Twin can answer "what did we decide about...".
 
 ## Persona

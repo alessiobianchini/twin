@@ -12,7 +12,7 @@ public sealed record FolderSyncResult(int Added, int Updated, int Failed);
 /// and left alone until it changes. Deleting a file does not delete the document: that stays the user's call, and a document
 /// the user deleted stays deleted (the file's last change is remembered) until the file changes again.
 /// </summary>
-public sealed class DocumentFolderSync(DocumentStore store, TwinDbContext db, ILogger<DocumentFolderSync> logger)
+public sealed class DocumentFolderSync(DocumentStore store, TwinDbContext db, ILogger<DocumentFolderSync> logger, IOcrEngine? ocr = null)
 {
     private const string SeenKeyPrefix = "watch-folder:";
 
@@ -56,7 +56,7 @@ public sealed class DocumentFolderSync(DocumentStore store, TwinDbContext db, IL
 
             try
             {
-                var text = await DocumentReader.ReadTextAsync(path, cancellationToken);
+                var text = await DocumentReader.ReadTextAsync(path, cancellationToken, ocr);
                 await store.IngestAsync(name, text, cancellationToken);
                 failed.Remove(name);
                 await RememberAsync(seen, seenKey, modified, cancellationToken);

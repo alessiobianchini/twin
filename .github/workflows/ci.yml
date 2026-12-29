@@ -45,6 +45,13 @@ jobs:
       - name: Build
         run: dotnet build Twin.slnx --no-restore -warnaserror
 
+      # One test reads a scanned page with the real engine.
+      - name: Install Tesseract
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr
+          echo "TWIN_TEST_TESSERACT=$(command -v tesseract)" >> "$GITHUB_ENV"
+
       # The restore test dumps and restores through the service container, like scripts/backup.ps1 and restore.ps1.
       - name: Find the Postgres container
         run: echo "TWIN_TEST_PG_CONTAINER=$(docker ps --filter ancestor=pgvector/pgvector:pg17 --format '{{.Names}}' | head -n1)" >> "$GITHUB_ENV"

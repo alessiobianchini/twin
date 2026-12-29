@@ -32,6 +32,7 @@ services:
         PROJECT: src/Twin.Brain/Twin.Brain.csproj
         ASSEMBLY: Twin.Brain
         WITH_BROWSER: ${TWIN_WITH_BROWSER:-false}
+        WITH_OCR: ${TWIN_WITH_OCR:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,6 +56,8 @@ services:
       Memory__ExtractionMode: ${MEMORY_EXTRACTION_MODE:-Review}
       Browser__Path: ${TWIN_BROWSER_PATH:-}
       Browser__NoSandbox: ${TWIN_BROWSER_NO_SANDBOX:-true}
+      Ocr__Path: ${TWIN_OCR_PATH:-}
+      Ocr__Languages: ${TWIN_OCR_LANGUAGES:-eng}
       Twin__LocalModel__Provider: ${LOCAL_MODEL_PROVIDER:-None}
       Twin__LocalModel__Endpoint: ${LOCAL_MODEL_ENDPOINT:-http://localhost/v1}
       Twin__LocalModel__Model: ${LOCAL_MODEL:-none}
