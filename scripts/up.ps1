@@ -56,6 +56,14 @@ foreach ($required in 'TWIN_API_KEY', 'TOKEN_ENCRYPTION_KEY', 'POSTGRES_PASSWORD
 }
 function Setting($name, $default = '') { if ($envMap.ContainsKey($name) -and $envMap[$name] -ne '') { $envMap[$name] } else { $default } }
 
+# Start-Process empties the log files: keep those of the previous run, which say why it ended.
+function Save-PreviousLogs($name) {
+  foreach ($extension in 'log', 'err') {
+    $file = Join-Path $stateDir "$name.$extension"
+    if ((Test-Path $file) -and (Get-Item $file).Length -gt 0) { Move-Item $file (Join-Path $stateDir "$name.previous.$extension") -Force }
+  }
+}
+
 function Wait-Url($url, $seconds) {
   for ($i = 0; $i -lt $seconds; $i += 2) {
     try { if ((Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { return $true } } catch { Start-Sleep 2 }
@@ -161,6 +169,7 @@ if ($Container) {
     $env:ConnectionStrings__twindb = "Host=127.0.0.1;Port=5432;Database=twindb;Username=postgres;Password=$(Setting 'POSTGRES_PASSWORD')"
     $env:Mcp__Servers__productivity = 'http://127.0.0.1:8081/mcp'
     foreach ($k in $brain.Keys) { Set-Item -Path "Env:$k" -Value $brain[$k] }
+    Save-PreviousLogs 'brain'
     $proc = Start-Process dotnet -ArgumentList 'run', '--project', 'src/Twin.Brain', '--no-launch-profile', '-c', 'Release' `
       -WorkingDirectory $root -WindowStyle Hidden -PassThru `
       -RedirectStandardOutput (Join-Path $stateDir 'brain.log') -RedirectStandardError (Join-Path $stateDir 'brain.err')
@@ -189,6 +198,7 @@ if (Setting 'TELEGRAM_BOT_TOKEN') {
     New-Item -ItemType Directory -Force $stateDir | Out-Null
     $env:services__brain__http__0 = 'http://127.0.0.1:8080'
     foreach ($k in $telegram.Keys) { Set-Item -Path "Env:$k" -Value $telegram[$k] }
+    Save-PreviousLogs 'telegram'
     $proc = Start-Process dotnet -ArgumentList 'run', '--project', 'src/Channels/Twin.Telegram', '--no-launch-profile', '-c', 'Release' `
       -WorkingDirectory $root -WindowStyle Hidden -PassThru `
       -RedirectStandardOutput (Join-Path $stateDir 'telegram.log') -RedirectStandardError (Join-Path $stateDir 'telegram.err')
