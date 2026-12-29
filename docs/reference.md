@@ -111,8 +111,8 @@ Google does not allow Gmail or Calendar scopes in the device code flow, so the s
    ```
 
 3. In the app, open **Status → Linked accounts**, type a name and press **Link a Google account** (or ask Twin: *link my Google account as "gmail"*).
-   The sign-in opens in a new tab and the list refreshes when you come back. The link must be opened **in a browser on the machine that runs Twin**: Google sends you back to `http://localhost:5283/oauth/google/callback`.
-   On a homelab or cloud host, set `Productivity:Google:RedirectUri` to an address your browser can reach (for example over Tailscale) and use a "Web application" OAuth client with that redirect URI.
+   The sign-in opens in a new tab and the list refreshes when you come back. The link must be opened **in a browser on the machine that runs Twin**: Google sends you back to `http://localhost:5283/oauth/google/callback` (port 8081 with compose or `scripts/up.ps1`, where the client goes in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`).
+   On a homelab or cloud host, set `Productivity:Google:RedirectUri` (`GOOGLE_REDIRECT_URI`) to an address your browser can reach (for example over Tailscale) and use a "Web application" OAuth client with that redirect URI.
 
 ## Local models (Twin.Inference)
 
