@@ -770,9 +770,10 @@ $('doc-file').addEventListener('change', async (ev) => {
   const btn = $('doc-add'); btn.disabled = true;
   try {
     // Word and PDF are read by the Brain, so their bytes go as they are; text files go as text.
-    if (/\.(docx|pdf)$/i.test(file.name)) await api('/documents/file?name=' + encodeURIComponent(file.name), { method: 'POST', bytes: file });
+    let saved;
+    if (/\.(docx|pdf)$/i.test(file.name)) saved = await api('/documents/file?name=' + encodeURIComponent(file.name), { method: 'POST', bytes: file });
     else await api('/documents', { method: 'POST', body: { name: file.name, text: await file.text() } });
-    toast(t('doc.added'));
+    if (saved?.unreadPages) toast(t('doc.unread', { n: saved.unreadPages }), true); else toast(t('doc.added'));
   } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
   btn.disabled = false; loadDocuments();
 });

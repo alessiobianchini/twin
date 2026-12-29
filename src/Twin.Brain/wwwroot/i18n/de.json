@@ -233,6 +233,7 @@
   "doc.delete": "Löschen",
   "doc.meta": "{n} Abschnitte",
   "doc.added": "Dokument hinzugefügt.",
+  "doc.unread": "Dokument hinzugefügt, aber einige Seiten sind Scans oder Bilder und wurden nicht gelesen: {n}.",
   "ep.title": "Frühere Unterhaltungen",
   "ep.lead": "Kurze Zusammenfassungen beendeter Unterhaltungen, damit Twin Fragen dazu beantworten kann, was du entschieden hast. Lösche eine, damit Twin sie vergisst.",
   "ep.delete": "Löschen",

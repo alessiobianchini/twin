@@ -74,7 +74,7 @@ public class OcrTests : IDisposable
     {
         var ocr = new FakeOcr((n, _) => Task.FromResult($"Page {n}\n"));
 
-        var text = await DocumentReader.ReadTextAsync(WriteScan(2), default, ocr);
+        var text = (await DocumentReader.ReadTextAsync(WriteScan(2), default, ocr)).Text;
 
         Assert.Equal("Page 1\n\nPage 2", text);
         Assert.Equal(Fixture("scan-page.jpg"), ocr.Images[0]);
@@ -85,7 +85,7 @@ public class OcrTests : IDisposable
     {
         await using var content = File.OpenRead(WriteScan(1));
 
-        Assert.Equal("Page 1", await DocumentReader.ReadTextAsync("scan.pdf", content, default, ocr: new FakeOcr((n, _) => Task.FromResult($"Page {n}"))));
+        Assert.Equal("Page 1", (await DocumentReader.ReadTextAsync("scan.pdf", content, default, ocr: new FakeOcr((n, _) => Task.FromResult($"Page {n}")))).Text);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class OcrTests : IDisposable
     {
         var ocr = new FakeOcr((_, _) => Task.FromResult("Signed page."));
 
-        Assert.Equal("Typed page.\n\nSigned page.\n\nLast page.", await DocumentReader.ReadTextAsync(WriteTextAndScan(), default, ocr));
+        Assert.Equal("Typed page.\n\nSigned page.\n\nLast page.", (await DocumentReader.ReadTextAsync(WriteTextAndScan(), default, ocr)).Text);
         Assert.Single(ocr.Images);
     }
 
@@ -112,7 +112,31 @@ public class OcrTests : IDisposable
     {
         var ocr = new FakeOcr((_, _) => throw new IOException("broken"));
 
-        Assert.Equal("Typed page.\n\nLast page.", await DocumentReader.ReadTextAsync(WriteTextAndScan(), default, ocr));
+        var document = await DocumentReader.ReadTextAsync(WriteTextAndScan(), default, ocr);
+
+        Assert.Equal("Typed page.\n\n[Page 2 is a scan or a picture and was not read.]\n\nLast page.", document.Text);
+        Assert.Equal(1, document.UnreadPages);
+    }
+
+    [Fact]
+    public async Task Without_ocr_a_scanned_page_among_typed_ones_is_marked()
+    {
+        var document = await DocumentReader.ReadTextAsync(WriteTextAndScan(), default);
+
+        Assert.Contains("[Page 2 is a scan", document.Text);
+        Assert.Equal(1, document.UnreadPages);
+    }
+
+    [Fact]
+    public async Task A_blank_page_among_typed_ones_is_not_reported()
+    {
+        var path = WritePdf(b =>
+        {
+            b.AddPage(595, 842).AddText("Typed page.", 12, new PdfPoint(50, 700), b.AddStandard14Font(Standard14Font.Helvetica));
+            b.AddPage(595, 842);
+        });
+
+        Assert.Equal(new ReadDocument("Typed page."), await DocumentReader.ReadTextAsync(path, default));
     }
 
     [Fact]
@@ -182,7 +206,7 @@ public class OcrTests : IDisposable
     [TesseractFact]
     public async Task Tesseract_reads_a_scanned_pdf()
     {
-        var text = await DocumentReader.ReadTextAsync(WriteScan(1), default, Tesseract(TesseractFactAttribute.Path!));
+        var text = (await DocumentReader.ReadTextAsync(WriteScan(1), default, Tesseract(TesseractFactAttribute.Path!))).Text;
 
         Assert.Contains("The notice period is 30 days.", text);
     }

@@ -7,6 +7,9 @@ using UglyToad.PdfPig.Content;
 
 namespace Twin.Brain.Documents;
 
+/// <param name="UnreadPages">Pages of a PDF that are only a picture and were not read; the text says where they are.</param>
+public sealed record ReadDocument(string Text, int UnreadPages = 0);
+
 /// <summary>
 /// Reads the text of a file the watched folder may hold: plain text, Word (.docx) and PDF. A file that cannot be read, or a PDF without
 /// a text layer (a scan) when no OCR engine is given, fails with an <see cref="IOException"/> so the folder scan reports it once instead of adding an empty document.
@@ -17,18 +20,18 @@ public static class DocumentReader
 
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-    public static async Task<string> ReadTextAsync(string path, CancellationToken cancellationToken, IOcrEngine? ocr = null)
+    public static async Task<ReadDocument> ReadTextAsync(string path, CancellationToken cancellationToken, IOcrEngine? ocr = null)
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
         if (extension is not (".docx" or ".pdf"))
         {
-            return await File.ReadAllTextAsync(path, cancellationToken);
+            return new(await File.ReadAllTextAsync(path, cancellationToken));
         }
 
         try
         {
-            var text = extension == ".docx" ? ReadWord(path) : await ReadPdfAsync(path, ocr, cancellationToken);
-            return string.IsNullOrWhiteSpace(text) ? throw new IOException(ocr is null ? "The file has no text (a scanned PDF needs OCR)." : "No text was found in the file.") : text;
+            var document = extension == ".docx" ? new(ReadWord(path)) : await ReadPdfAsync(path, ocr, cancellationToken);
+            return string.IsNullOrWhiteSpace(document.Text) ? throw new IOException(ocr is null ? "The file has no text (a scanned PDF needs OCR)." : "No text was found in the file.") : document;
         }
         catch (Exception ex) when (ex is not IOException and not OperationCanceledException)
         {
@@ -48,7 +51,7 @@ public static class DocumentReader
     private const long MaxScanPixels = 100_000_000;
 
     /// <summary>Reads an uploaded file by its name's extension. The bytes go to a private temporary file that is deleted at once.</summary>
-    public static async Task<string> ReadTextAsync(string fileName, Stream content, CancellationToken cancellationToken, string? tempDirectory = null, IOcrEngine? ocr = null)
+    public static async Task<ReadDocument> ReadTextAsync(string fileName, Stream content, CancellationToken cancellationToken, string? tempDirectory = null, IOcrEngine? ocr = null)
     {
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         if (!Extensions.Contains(extension))
@@ -103,16 +106,18 @@ public static class DocumentReader
         return lines.ToString().Trim();
     }
 
-    private static async Task<string> ReadPdfAsync(string path, IOcrEngine? ocr, CancellationToken cancellationToken)
+    private static async Task<ReadDocument> ReadPdfAsync(string path, IOcrEngine? ocr, CancellationToken cancellationToken)
     {
         using var pdf = PdfDocument.Open(path);
         var pages = pdf.GetPages().Select(p => p.Text.Trim()).ToArray();
         var hasText = pages.Any(t => t.Length > 0);
+        var recognised = false;
         if (ocr is not null && pages.Contains(""))
         {
             try
             {
                 pages = await RecogniseAsync(pdf, pages, ocr, cancellationToken);
+                recognised = true;
             }
             catch (Exception ex) when (hasText && ex is not OperationCanceledException)
             {
@@ -120,7 +125,21 @@ public static class DocumentReader
             }
         }
 
-        return string.Join("\n\n", pages.Where(t => t.Length > 0));
+        var unread = 0;
+        if (hasText && !recognised)
+        {
+            // Say where the gaps are, so neither the user nor Twin takes the text for the whole document.
+            for (var i = 0; i < pages.Length; i++)
+            {
+                if (pages[i].Length == 0 && ScanPictures(pdf.GetPage(i + 1)).Any())
+                {
+                    pages[i] = $"[Page {i + 1} is a scan or a picture and was not read.]";
+                    unread++;
+                }
+            }
+        }
+
+        return new(string.Join("\n\n", pages.Where(t => t.Length > 0)), unread);
     }
 
     /// <summary>Fills in the pages that have no text layer from the pictures on them.</summary>
@@ -143,11 +162,8 @@ public static class DocumentReader
                     continue;
                 }
 
-                // Usually one picture per page; some scanners cut a page into strips. Small pictures are logos and stamps.
                 var parts = new List<string>();
-                foreach (var image in pdf.GetPage(i + 1).GetImages()
-                    .Where(p => p.WidthInSamples >= MinScanPixels && p.HeightInSamples >= MinScanPixels)
-                    .OrderByDescending(p => p.BoundingBox.Top).ThenBy(p => p.BoundingBox.Left))
+                foreach (var image in ScanPictures(pdf.GetPage(i + 1)))
                 {
                     limit.Token.ThrowIfCancellationRequested();
                     parts.Add((await ocr.ReadImageAsync(ImageBytes(image, i + 1), limit.Token)).Trim());
@@ -163,6 +179,11 @@ public static class DocumentReader
 
         return result;
     }
+
+    /// <summary>Usually one picture per page; some scanners cut a page into strips. Small pictures are logos and stamps.</summary>
+    private static IEnumerable<IPdfImage> ScanPictures(Page page) => page.GetImages()
+        .Where(p => p.WidthInSamples >= MinScanPixels && p.HeightInSamples >= MinScanPixels)
+        .OrderByDescending(p => p.BoundingBox.Top).ThenBy(p => p.BoundingBox.Left);
 
     private static ReadOnlyMemory<byte> ImageBytes(IPdfImage image, int page)
     {

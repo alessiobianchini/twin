@@ -106,10 +106,11 @@ public sealed class TelegramBotService(
 
         using var scope = scopeFactory.CreateScope();
         var brain = scope.ServiceProvider.GetRequiredService<BrainClient>();
-        var reason = TelegramDocument.IsBinary(file.FileName!)
+        var (reason, unreadPages) = TelegramDocument.IsBinary(file.FileName!)
             ? await brain.AddDocumentFileAsync(file.FileName!, content.ToArray(), cancellationToken)
-            : await brain.AddDocumentAsync(file.FileName!, System.Text.Encoding.UTF8.GetString(content.ToArray()), cancellationToken);
-        await bot.SendMessage(chatId, reason is null ? string.Format(_text.DocumentSaved, file.FileName) : string.Format(_text.DocumentFailed, file.FileName, reason), cancellationToken: cancellationToken);
+            : (await brain.AddDocumentAsync(file.FileName!, System.Text.Encoding.UTF8.GetString(content.ToArray()), cancellationToken), 0);
+        var answer = reason is null ? string.Format(_text.DocumentSaved, file.FileName) : string.Format(_text.DocumentFailed, file.FileName, reason);
+        await bot.SendMessage(chatId, unreadPages > 0 ? answer + "\n" + string.Format(_text.DocumentUnreadPages, unreadPages) : answer, cancellationToken: cancellationToken);
     }
 
     private async Task HandleMessageAsync(Message message, CancellationToken cancellationToken)

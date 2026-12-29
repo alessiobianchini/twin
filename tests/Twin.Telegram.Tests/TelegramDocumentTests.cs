@@ -31,6 +31,7 @@ public class TelegramDocumentTests
         {
             Assert.Contains("{0}", t.DocumentSaved);
             Assert.Contains("{0}", t.DocumentFailed);
+            Assert.Contains("{0}", t.DocumentUnreadPages);
             Assert.False(string.IsNullOrWhiteSpace(t.DocumentRefused));
         });
     }

@@ -56,8 +56,13 @@ public sealed class DocumentFolderSync(DocumentStore store, TwinDbContext db, IL
 
             try
             {
-                var text = await DocumentReader.ReadTextAsync(path, cancellationToken, ocr);
-                await store.IngestAsync(name, text, cancellationToken);
+                var file = await DocumentReader.ReadTextAsync(path, cancellationToken, ocr);
+                await store.IngestAsync(name, file.Text, cancellationToken);
+                if (file.UnreadPages > 0)
+                {
+                    logger.LogWarning("{Pages} page(s) of {Name} in the watched folder are scans or pictures and were not read", file.UnreadPages, name);
+                }
+
                 failed.Remove(name);
                 await RememberAsync(seen, seenKey, modified, cancellationToken);
                 foreach (var old in current ?? [])

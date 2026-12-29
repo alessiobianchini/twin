@@ -230,6 +230,17 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
     });
 
     [E2EFact]
+    public Task Pages_of_a_pdf_that_were_not_read_are_reported_after_the_upload() => RunAsync("unread-pages", async page =>
+    {
+        await SignInAsync(page);
+        await page.RouteAsync("**/api/documents/file**", route => route.FulfillAsync(new RouteFulfillOptions { ContentType = "application/json", Body = """{"name":"lease.pdf","unreadPages":2}""" }));
+
+        await page.Locator("#doc-file").SetInputFilesAsync(new FilePayload { Name = "lease.pdf", MimeType = "application/pdf", Buffer = [1] });
+
+        await Assertions.Expect(page.GetByText("were not read: 2")).ToBeVisibleAsync();
+    });
+
+    [E2EFact]
     public Task The_key_never_reaches_the_address_bar_or_the_brain_log() => RunAsync("key-leak", async page =>
     {
         const string wrongKey = "wrong-key-that-must-not-be-logged-either";
