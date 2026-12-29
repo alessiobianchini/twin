@@ -233,6 +233,7 @@
   "doc.delete": "Elimina",
   "doc.meta": "{n} parti",
   "doc.added": "Documento aggiunto.",
+  "doc.unread": "Documento aggiunto, ma alcune pagine sono scansioni o immagini e non sono state lette: {n}.",
   "ep.title": "Conversazioni passate",
   "ep.lead": "Brevi riassunti delle conversazioni concluse, così Twin sa rispondere su cosa avete deciso. Eliminane uno per fargli dimenticare.",
   "ep.delete": "Elimina",

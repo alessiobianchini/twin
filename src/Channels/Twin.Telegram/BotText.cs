@@ -20,6 +20,7 @@ public sealed class BotText
 
     /// <summary>A file was saved as a document; {0} is its name.</summary>
     public required string DocumentSaved { get; init; }
+    public required string DocumentUnreadPages { get; init; }
 
     public required string DocumentRefused { get; init; }
 
@@ -86,6 +87,7 @@ public sealed class BotText
         VoiceNotYet = "Voice messages will arrive with the voice pipeline (M3). For now, write to me.",
         TextOnly = "For now I only understand text messages.",
         DocumentSaved = "Saved \"{0}\" as a document: you can now ask me about it.",
+        DocumentUnreadPages = "Some pages are scans or pictures and were not read: {0}.",
         DocumentRefused = "I only read .md and .txt files up to 1 MB, and .docx and .pdf files up to 10 MB.",
         Snoozed = "OK, I will remind you again in {0} minutes.",
         SnoozeFailed = "I could not snooze that reminder.",
@@ -137,6 +139,7 @@ public sealed class BotText
         VoiceNotYet = "I messaggi vocali arriveranno con la pipeline vocale (M3). Per ora scrivimi.",
         TextOnly = "Per ora capisco solo messaggi di testo.",
         DocumentSaved = "Ho salvato \"{0}\" come documento: ora puoi farmi domande.",
+        DocumentUnreadPages = "Alcune pagine sono scansioni o immagini e non le ho lette: {0}.",
         DocumentRefused = "Leggo solo file .md e .txt fino a 1 MB, e file .docx e .pdf fino a 10 MB.",
         Snoozed = "Va bene, te lo ricordo di nuovo tra {0} minuti.",
         SnoozeFailed = "Non sono riuscito a rimandare quel promemoria.",
@@ -188,6 +191,7 @@ public sealed class BotText
         VoiceNotYet = "Los mensajes de voz llegarán con la canalización de voz (M3). Por ahora, escríbeme.",
         TextOnly = "Por ahora solo entiendo mensajes de texto.",
         DocumentSaved = "He guardado «{0}» como documento: ya puedes preguntarme por él.",
+        DocumentUnreadPages = "Algunas páginas son escaneos o imágenes y no las he leído: {0}.",
         DocumentRefused = "Solo leo archivos .md y .txt de hasta 1 MB, y archivos .docx y .pdf de hasta 10 MB.",
         Snoozed = "De acuerdo, te lo recordaré de nuevo en {0} minutos.",
         SnoozeFailed = "No he podido posponer ese recordatorio.",
@@ -239,6 +243,7 @@ public sealed class BotText
         VoiceNotYet = "Les messages vocaux arriveront avec la chaîne vocale (M3). Pour l'instant, écrivez-moi.",
         TextOnly = "Pour l'instant, je ne comprends que les messages texte.",
         DocumentSaved = "J'ai enregistré « {0} » comme document : vous pouvez maintenant me poser des questions.",
+        DocumentUnreadPages = "Certaines pages sont des scans ou des images et je ne les ai pas lues : {0}.",
         DocumentRefused = "Je ne lis que les fichiers .md et .txt jusqu'à 1 Mo, et les fichiers .docx et .pdf jusqu'à 10 Mo.",
         Snoozed = "D'accord, je vous le rappellerai dans {0} minutes.",
         SnoozeFailed = "Je n'ai pas pu reporter ce rappel.",
@@ -290,6 +295,7 @@ public sealed class BotText
         VoiceNotYet = "Sprachnachrichten kommen mit der Sprach-Pipeline (M3). Schreib mir vorerst.",
         TextOnly = "Vorerst verstehe ich nur Textnachrichten.",
         DocumentSaved = "„{0}“ wurde als Dokument gespeichert: Du kannst mich jetzt danach fragen.",
+        DocumentUnreadPages = "Einige Seiten sind Scans oder Bilder und wurden nicht gelesen: {0}.",
         DocumentRefused = "Ich lese nur .md- und .txt-Dateien bis 1 MB sowie .docx- und .pdf-Dateien bis 10 MB.",
         Snoozed = "OK, ich erinnere dich in {0} Minuten erneut.",
         SnoozeFailed = "Ich konnte diese Erinnerung nicht verschieben.",

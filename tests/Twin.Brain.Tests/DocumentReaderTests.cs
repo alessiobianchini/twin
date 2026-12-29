@@ -42,7 +42,7 @@ public class DocumentReaderTests : IDisposable
         var path = Path.Combine(_folder, "note.md");
         await File.WriteAllTextAsync(path, "Notice is 30 days.");
 
-        Assert.Equal("Notice is 30 days.", await DocumentReader.ReadTextAsync(path, default));
+        Assert.Equal("Notice is 30 days.", (await DocumentReader.ReadTextAsync(path, default)).Text);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class DocumentReaderTests : IDisposable
             </w:body></w:document>
             """;
 
-        var text = await DocumentReader.ReadTextAsync(WriteDocx("lease.docx", xml), default);
+        var text = (await DocumentReader.ReadTextAsync(WriteDocx("lease.docx", xml), default)).Text;
 
         Assert.Equal("Lease agreement\nNotice\t30 days\nRent due on the 5th", text);
     }
@@ -64,7 +64,7 @@ public class DocumentReaderTests : IDisposable
     [Fact]
     public async Task Pdf_text_is_read_page_by_page()
     {
-        var text = await DocumentReader.ReadTextAsync(WritePdf("lease.pdf", "Notice is 30 days.", "Rent is due on the 5th."), default);
+        var text = (await DocumentReader.ReadTextAsync(WritePdf("lease.pdf", "Notice is 30 days.", "Rent is due on the 5th."), default)).Text;
 
         Assert.Contains("Notice is 30 days.", text);
         Assert.Contains("Rent is due on the 5th.", text);
@@ -103,7 +103,7 @@ public class DocumentReaderTests : IDisposable
 
         try
         {
-            var text = await DocumentReader.ReadTextAsync("lease.PDF", new MemoryStream(bytes), default, scratch);
+            var text = (await DocumentReader.ReadTextAsync("lease.PDF", new MemoryStream(bytes), default, scratch)).Text;
 
             Assert.Contains("Notice is 30 days.", text);
             Assert.Empty(Directory.GetFiles(scratch));

@@ -81,13 +81,19 @@ public sealed class BrainClient(HttpClient http)
     }
 
     /// <summary>A Word or PDF file: the Brain reads it, so the bytes go as they are.</summary>
-    /// <returns>Null when the Brain saved the document, else the reason it gave.</returns>
-    public async Task<string?> AddDocumentFileAsync(string name, byte[] content, CancellationToken cancellationToken)
+    /// <returns>A null failure when the Brain saved the document, with the number of pages it could not read; else the reason it gave.</returns>
+    public async Task<(string? Failure, int UnreadPages)> AddDocumentFileAsync(string name, byte[] content, CancellationToken cancellationToken)
     {
         using var body = new ByteArrayContent(content);
         body.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
         using var response = await http.PostAsync("/api/documents/file?name=" + Uri.EscapeDataString(name), body, cancellationToken);
-        return await DocumentFailureAsync(response, cancellationToken);
+        if (await DocumentFailureAsync(response, cancellationToken) is { } failure)
+        {
+            return (failure, 0);
+        }
+
+        var saved = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(cancellationToken);
+        return (null, saved.TryGetProperty("unreadPages", out var pages) ? pages.GetInt32() : 0);
     }
 
     private static async Task<string?> DocumentFailureAsync(HttpResponseMessage response, CancellationToken cancellationToken)

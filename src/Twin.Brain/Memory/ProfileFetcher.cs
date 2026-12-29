@@ -123,7 +123,7 @@ public sealed class ProfileFetcher(IHttpClientFactory httpClientFactory, IPageRe
                     // A CV published as a PDF: read with the same extractor as the documents. A PDF cut at the size cap is not valid and fails.
                     try
                     {
-                        text = await DocumentReader.ReadTextAsync("cv.pdf", new MemoryStream(body.Value.Bytes), ct);
+                        text = (await DocumentReader.ReadTextAsync("cv.pdf", new MemoryStream(body.Value.Bytes), ct)).Text;
                     }
                     catch (IOException ex)
                     {
