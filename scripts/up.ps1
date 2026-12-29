@@ -112,7 +112,8 @@ if (Exists 'container' 'twin-productivity') { & $rt rm -f twin-productivity | Ou
   -e "ConnectionStrings__productivitydb=Host=twin-postgres;Database=productivitydb;Username=postgres;Password=$(Setting 'POSTGRES_PASSWORD')" `
   -e "Productivity__ApiKey=$(Setting 'TWIN_API_KEY')" -e "Productivity__TokenEncryptionKey=$(Setting 'TOKEN_ENCRYPTION_KEY')" `
   -e "Productivity__Microsoft__ClientId=$(Setting 'MICROSOFT_CLIENT_ID')" -e "Productivity__Google__ClientId=$(Setting 'GOOGLE_CLIENT_ID')" `
-  -e "Productivity__Google__ClientSecret=$(Setting 'GOOGLE_CLIENT_SECRET')" -p 127.0.0.1:8081:8080 twin-productivity | Out-Null
+  -e "Productivity__Google__ClientSecret=$(Setting 'GOOGLE_CLIENT_SECRET')" `
+  -e "Productivity__Google__RedirectUri=$(Setting 'GOOGLE_REDIRECT_URI' 'http://localhost:8081/oauth/google/callback')" -p 127.0.0.1:8081:8080 twin-productivity | Out-Null
 if ($LASTEXITCODE -ne 0) { Fail 'could not start the productivity server (is port 8081 free?).' }
 
 # Brain settings shared by both modes. Names follow docker-compose.yml.
