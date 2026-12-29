@@ -1,0 +1,59 @@
+using System.Net;
+using Google;
+using Google.Apis.Auth.OAuth2.Responses;
+
+namespace Twin.Mcp.Productivity;
+
+/// <summary>
+/// Says in plain words why Google refused a call. Without it the model only sees "an error occurred" and guesses a reason.
+/// The text is ours: nothing from the answer of the provider is copied into it.
+/// </summary>
+public static class ProviderErrors
+{
+    /// <returns>Null when the cause is not a known one.</returns>
+    public static string? Explain(string account, Exception exception) => exception switch
+    {
+        TokenResponseException { Error.Error: "invalid_grant" } =>
+            $"The Google sign-in of '{account}' expired or was revoked. {LinkAgain(account)}",
+        GoogleApiException google => ExplainGoogle(account, google),
+        _ => null,
+    };
+
+    private static string? ExplainGoogle(string account, GoogleApiException exception)
+    {
+        var (api, id) = exception.ServiceName switch
+        {
+            "calendar" => ("Google Calendar API", "calendar-json.googleapis.com"),
+            "gmail" => ("Gmail API", "gmail.googleapis.com"),
+            "tasks" => ("Google Tasks API", "tasks.googleapis.com"),
+            _ => ("Google API", ""),
+        };
+        var reasons = exception.Error?.Errors?.Select(e => e.Reason).ToHashSet(StringComparer.Ordinal) ?? [];
+
+        if (reasons.Contains("accessNotConfigured"))
+        {
+            return $"The {api} is not enabled in the Google Cloud project that Twin uses. This does not fix itself: the user must enable it at " +
+                   $"https://console.cloud.google.com/apis/library/{id} and try again after a few minutes.";
+        }
+
+        if (reasons.Contains("insufficientPermissions"))
+        {
+            return $"The account '{account}' did not give Twin the permission for the {api}. {LinkAgain(account)} All the boxes must be ticked.";
+        }
+
+        if (exception.HttpStatusCode == HttpStatusCode.TooManyRequests || reasons.Contains("rateLimitExceeded") || reasons.Contains("userRateLimitExceeded"))
+        {
+            return $"The {api} is limiting the requests: try again in a few minutes.";
+        }
+
+        return exception.HttpStatusCode switch
+        {
+            HttpStatusCode.Unauthorized => $"Google does not accept the sign-in of '{account}' any more. {LinkAgain(account)}",
+            >= HttpStatusCode.InternalServerError => $"The {api} has a problem on Google's side ({(int)exception.HttpStatusCode}): try again later.",
+            _ => null,
+        };
+    }
+
+    private static string LinkAgain(string account) =>
+        $"The user must link the Google account again with the same name, '{account}' (Status, Linked accounts).";
+}

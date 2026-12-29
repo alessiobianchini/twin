@@ -100,8 +100,8 @@ Tokens are stored in Postgres encrypted with AES-256-GCM; changing `token-encryp
 Google does not allow Gmail or Calendar scopes in the device code flow, so the sign-in redirects the browser back to Twin.
 
 1. In the Google Cloud console, in a project of yours:
-   - enable the **Gmail API**, **Google Calendar API** and **Google Tasks API**;
-   - configure the OAuth consent screen (External, your own address as a test user; in "Testing" status, Google expires refresh tokens after 7 days, so publish the app for lasting access);
+   - enable the **Gmail API**, **Google Calendar API** and **Google Tasks API** (not the similar entries with "MCP" in the name);
+   - configure the OAuth consent screen (External, your own address as a test user; in "Testing" status, Google expires refresh tokens after 7 days, so publish the app for lasting access; to renew an expired sign-in, link the account again with the same name and address);
    - create an OAuth client of type **Desktop app** (it accepts any `http://localhost` redirect).
 2. Set the client:
 

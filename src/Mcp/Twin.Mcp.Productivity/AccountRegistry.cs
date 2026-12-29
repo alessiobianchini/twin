@@ -33,7 +33,8 @@ public sealed class AccountTools(MicrosoftAccounts microsoft, GoogleAccounts goo
     [ModelContextProtocol.Server.McpServerTool(Name = "connect_google_account", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [System.ComponentModel.Description(
         "Links a Google account (Gmail, Google Calendar, Google Tasks). " +
-        "Returns a sign-in link that the user must open in a browser on the machine that runs Twin.")]
+        "Returns a sign-in link that the user must open in a browser on the machine that runs Twin. " +
+        "If the sign-in of an account expired, use its existing name to link it again.")]
     public Task<string> ConnectGoogleAccountAsync(
         [System.ComponentModel.Description("Short name for the account, e.g. 'gmail' or 'famiglia'.")] string name,
         CancellationToken cancellationToken = default) =>

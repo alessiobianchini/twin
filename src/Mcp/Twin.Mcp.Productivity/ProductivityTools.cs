@@ -99,7 +99,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
     {
         var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
         var provider = await registry.GetProviderAsync(target, cancellationToken);
-        var mail = await provider.GetEmailAsync(id, cancellationToken);
+        var mail = await CallAsync(target, () => provider.GetEmailAsync(id, cancellationToken));
         return Serialize(new { account = target.Name, mail.Id, mail.From, mail.Subject, received = Local(mail.ReceivedAt), mail.Body });
     }
 
@@ -126,7 +126,8 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         // The whole read is bounded in time, whatever the mailbox size.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(SentEmailsTimeout);
-        var mails = await provider.ListSentEmailsAsync(LocalMidnightUtc(firstDay), LocalMidnightUtc(lastDay.AddDays(1)), max, timeout.Token);
+        var mails = await CallAsync(target, () =>
+            provider.ListSentEmailsAsync(LocalMidnightUtc(firstDay), LocalMidnightUtc(lastDay.AddDays(1)), max, timeout.Token));
         return Serialize(mails.Take(max).Select(m => new
         {
             account = target.Name,
@@ -148,7 +149,11 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
     {
         var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
         var provider = await registry.GetProviderAsync(target, cancellationToken);
-        await provider.SendEmailAsync(to, subject, body, cancellationToken);
+        await CallAsync(target, async () =>
+        {
+            await provider.SendEmailAsync(to, subject, body, cancellationToken);
+            return true;
+        });
         return $"Email sent from '{target.Name}' to {to}.";
     }
 
@@ -180,7 +185,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         var due = dueDate is null ? (DateOnly?)null : ParseDate(dueDate, nameof(dueDate));
         var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
         var provider = await registry.GetProviderAsync(target, cancellationToken);
-        var task = await provider.CreateTaskAsync(title, due, cancellationToken);
+        var task = await CallAsync(target, () => provider.CreateTaskAsync(title, due, cancellationToken));
         return $"Task '{task.Title}' created in '{target.Name}' ({task.ListName}).";
     }
 
@@ -199,8 +204,21 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
             targets.Add((a, await registry.GetProviderAsync(a, cancellationToken)));
         }
 
-        var results = await Task.WhenAll(targets.Select(async t => (t.Account, await query(t.Provider, cancellationToken))));
+        var results = await Task.WhenAll(targets.Select(async t => (t.Account, await CallAsync(t.Account, () => query(t.Provider, cancellationToken)))));
         return [.. results];
+    }
+
+    /// <summary>Runs one provider call; a refusal with a known cause reaches the model as a sentence it can pass on.</summary>
+    private static async Task<T> CallAsync<T>(AccountInfo account, Func<Task<T>> call)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (Exception ex) when (ProviderErrors.Explain(account.Name, ex) is { } explanation)
+        {
+            throw new McpException(explanation, ex);
+        }
     }
 
     private DateOnly Today() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), _zone).DateTime);
