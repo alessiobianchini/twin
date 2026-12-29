@@ -6,4 +6,6 @@ tests/
 docs/
 models/
 .env
+.twin/
+backups/
 *.md
