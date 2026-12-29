@@ -32,7 +32,11 @@ public sealed class AccountLinksTests
     [InlineData(null, "google")]
     [InlineData("  ", "google")]
     [InlineData("  famiglia ", "famiglia")]
-    public void The_account_name_is_trimmed_and_defaults_to_google(string? name, string expected) =>
+    [InlineData("Work mail", "work-mail")]
+    [InlineData("name.surname@example.com", "name-surname-example-com")]
+    [InlineData("Papà & co.", "papa-co")]
+    [InlineData("!!!", "google")]
+    public void The_account_name_is_made_valid_and_defaults_to_google(string? name, string expected) =>
         Assert.Equal(expected, AccountLinks.CleanName(name));
 
     [Fact]
