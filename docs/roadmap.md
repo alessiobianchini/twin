@@ -23,10 +23,11 @@ Where Twin is and what comes next. Work is tracked as [issues](https://github.co
 
 ## Next: verify it in the real world
 
-These parts are built and covered by automated tests, but not yet proven with real accounts and devices:
+These parts are built and covered by automated tests, but not yet fully proven with real accounts and devices:
 
-- Microsoft 365 and Google (mail, calendar, tasks), end to end
-- The Telegram bot with a real token, including confirmations, reminders and the morning brief
+- Microsoft 365 (mail, calendar, tasks), end to end
+- Google: linking an account and using mail, calendar and tasks worked in a first real use; a restart after the token expires is still to be checked ([#3](https://github.com/alessiobianchini/twin/issues/3))
+- The Telegram bot: it worked in a first real use; the full list, health alerts included, is in [#4](https://github.com/alessiobianchini/twin/issues/4)
 - Remote access over Tailscale, following the [deploy guide](deploy.md#remote-access-with-tailscale)
 - Installing the desktop app as a PWA in Chrome and Edge
 - Importing a profile page built with JavaScript, with the optional browser image

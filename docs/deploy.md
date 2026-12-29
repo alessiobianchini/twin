@@ -3,7 +3,7 @@
 Twin runs as a few containers: Postgres (with pgvector), the Brain, the Productivity MCP server, and optionally the
 Telegram channel and a local-model service. `docker-compose.yml` describes all of it. CI builds the images and starts
 Postgres, Brain and Productivity on every change, so the recipe is tested, but **not with real Claude credentials,
-Telegram or Microsoft/Google accounts**: do a first run by hand after you deploy.
+Telegram or Microsoft/Google accounts** (Telegram and Google were tried by hand on an install made with `scripts/up.ps1`): do a first run by hand after you deploy.
 
 ## First start
 
@@ -184,4 +184,4 @@ Before relying on Twin for real data:
 - One Brain instance, one user.
 - Wrong keys are throttled per address (see above), but the keys and the network boundary are still the protection: do not expose the API on plain HTTP.
 - Local models are CPU-bound on most machines (a 3B model answers at a few tokens per second).
-- Not tested end to end with real credentials, Telegram, Microsoft/Google accounts or a real ONNX model.
+- Not tested end to end with a Claude API key, a Microsoft account or a real ONNX model. Telegram and Google have had a first real use only.
