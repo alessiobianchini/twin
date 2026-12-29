@@ -50,7 +50,7 @@ between tools and still do the follow-up work by hand. Twin keeps a durable, rev
 
 ## Where it is going
 
-The [roadmap](roadmap.md) lists open work: verification with real accounts, reading scanned PDFs, importing the past from mail, and voice. The vision is recorded in [ADR-0004](adr/0004-persona-profile.md).
+The [roadmap](roadmap.md) lists open work: verification with real accounts, and voice. The vision is recorded in [ADR-0004](adr/0004-persona-profile.md).
 
 ## Suggested next step
 

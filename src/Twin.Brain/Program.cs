@@ -126,6 +126,13 @@ builder.Services.AddScoped<Twin.Brain.Episodes.EpisodeStore>();
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Episodes.RecallEpisodesTool>();
 builder.Services.AddScoped<Twin.Brain.Documents.DocumentStore>();
 builder.Services.AddScoped<Twin.Brain.Documents.DocumentFolderSync>();
+// Text recognition for scanned PDFs. Off unless Ocr:Path points at Tesseract.
+builder.Services.Configure<Twin.Brain.Documents.OcrOptions>(builder.Configuration.GetSection(Twin.Brain.Documents.OcrOptions.Section));
+if (!string.IsNullOrWhiteSpace(builder.Configuration[$"{Twin.Brain.Documents.OcrOptions.Section}:Path"]))
+{
+    builder.Services.AddSingleton<Twin.Brain.Documents.IOcrEngine, Twin.Brain.Documents.TesseractOcr>();
+}
+
 builder.Services.AddOptions<Twin.Brain.Documents.DocumentWatchOptions>().Bind(builder.Configuration.GetSection(Twin.Brain.Documents.DocumentWatchOptions.Section));
 builder.Services.AddHostedService<Twin.Brain.Documents.DocumentFolderWatcher>();
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Documents.SearchDocumentsTool>();

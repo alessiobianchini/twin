@@ -34,10 +34,6 @@ These parts are built and covered by automated tests, but not yet proven with re
 
 **1.0 means** these are done and a second person has installed Twin from the docs alone.
 
-## Then
-
-- Text recognition (OCR) for scanned PDFs
-
 ## Later
 
 - Voice: wake word, speech to text and text to speech

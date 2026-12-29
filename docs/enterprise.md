@@ -72,7 +72,7 @@ actions are audited, but the following are the operator's responsibility:
 | Multi-user and multi-tenant | Not supported: one user per instance |
 | SSO / SAML / OIDC, RBAC | Not available |
 | Encryption of data at rest in the application | Not available (use disk encryption) |
-| Scanned PDFs (OCR) | Open on the [roadmap](roadmap.md) |
+| Scanned PDFs (OCR) | Optional, off by default: local Tesseract, no JBIG2 (see the [reference](reference.md#documents)) |
 | High availability | Single Brain instance by design |
 | External penetration test | Not done |
 
