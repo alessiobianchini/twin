@@ -376,6 +376,13 @@ api.MapGet("/conversations", async (TwinDbContext db, CancellationToken ct) => R
 api.MapGet("/conversations/{id:guid}/messages", async (Guid id, TwinDbContext db, CancellationToken ct) =>
     await ConversationHistory.MessagesAsync(db, id, ct) is { } messages ? Results.Ok(messages) : Results.NotFound());
 
+// Waits for a turn that is still running, so it cannot write to a conversation that is gone.
+api.MapDelete("/conversations/{id:guid}", async (Guid id, TwinDbContext db, ConversationLocks locks, CancellationToken ct) =>
+{
+    using var turn = await locks.AcquireAsync(id, ct);
+    return await ConversationHistory.DeleteAsync(db, id, ct) ? Results.NoContent() : Results.NotFound();
+});
+
 api.MapPost("/chat", async (ChatRequest request, AgentService agent, ModelFailureStreak failures, CancellationToken ct) =>
 {
     if (ChatLimits.Validate(request) is { } problem)

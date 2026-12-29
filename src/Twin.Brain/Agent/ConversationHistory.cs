@@ -82,4 +82,21 @@ public static class ConversationHistory
         var rows = await db.Messages.AsNoTracking().Where(m => m.ConversationId == conversationId).OrderBy(m => m.Sequence).ToListAsync(cancellationToken);
         return [.. rows.Select(m => (m, Text: Display(m.Role, m.ContentJson))).Where(x => x.Text is not null).Select(x => new HistoryMessage(x.m.Role, x.Text!, x.m.CreatedAt))];
     }
+
+    /// <summary>
+    /// Deletes a conversation with its messages, waiting confirmations, summary and channel link. The audit log and the facts Twin
+    /// remembered from it stay: they have their own screens and their own lifetime.
+    /// </summary>
+    /// <returns>False when the conversation does not exist.</returns>
+    public static Task<bool> DeleteAsync(TwinDbContext db, Guid conversationId, CancellationToken cancellationToken) =>
+        db.Database.CreateExecutionStrategy().ExecuteAsync(async ct =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await db.Messages.Where(m => m.ConversationId == conversationId).ExecuteDeleteAsync(ct);
+            await db.PendingActions.Where(a => a.ConversationId == conversationId).ExecuteDeleteAsync(ct);
+            await db.ChannelBindings.Where(b => b.ConversationId == conversationId).ExecuteDeleteAsync(ct);
+            var deleted = await db.Conversations.Where(c => c.Id == conversationId).ExecuteDeleteAsync(ct); // the summary goes with it (cascade)
+            await transaction.CommitAsync(ct);
+            return deleted > 0;
+        }, cancellationToken);
 }

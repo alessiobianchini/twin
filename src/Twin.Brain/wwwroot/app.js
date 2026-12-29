@@ -178,6 +178,7 @@ let conversationId = sessionStorage.getItem('twin.conv');
 let busy = false;
 
 function renderEmptyChat() {
+  $('delete-chat').hidden = !conversationId;
   if ($('log').children.length) return;
   $('log').append(h('div', { class: 'empty' }, h('img', { src: '/icon.svg', alt: '' }), h('p', {}, t('chat.tagline')), h('p', { class: 'hint' }, t('chat.hint'))));
 }
@@ -225,7 +226,7 @@ function addAction(a) {
 
 function handleResponse(r) {
   if (!r) return;
-  conversationId = r.conversationId; sessionStorage.setItem('twin.conv', conversationId);
+  conversationId = r.conversationId; sessionStorage.setItem('twin.conv', conversationId); $('delete-chat').hidden = false;
   if (r.reply) addCorrectable(addMsg('twin', r.reply), r.reply);
   (r.pendingActions || []).forEach(addAction);
 }
@@ -304,11 +305,17 @@ async function openConversation(id) {
     renderEmptyChat();
   } catch (e) {
     if (e instanceof AuthError) return;
-    conversationId = null; sessionStorage.removeItem('twin.conv'); // gone: start clean
+    newChat(); // gone: start clean
   }
 }
+function newChat() { conversationId = null; sessionStorage.removeItem('twin.conv'); $('log').replaceChildren(); renderEmptyChat(); }
 $('history').addEventListener('change', (ev) => { if (ev.target.value) openConversation(ev.target.value); });
-$('new-chat').addEventListener('click', () => { conversationId = null; sessionStorage.removeItem('twin.conv'); $('log').replaceChildren(); renderEmptyChat(); });
+$('new-chat').addEventListener('click', newChat);
+$('delete-chat').addEventListener('click', async () => {
+  if (!conversationId || turnAbort || !confirm(t('chat.confirm_delete'))) return;
+  try { await api('/conversations/' + conversationId, { method: 'DELETE' }); newChat(); toast(t('chat.deleted')); loadHistoryList(); }
+  catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
+});
 
 /* ---------- review queue ---------- */
 async function refreshReviewCount() {
