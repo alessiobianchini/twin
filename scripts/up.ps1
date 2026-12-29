@@ -98,10 +98,10 @@ for ($i = 0; $i -lt 30; $i++) {
 }
 if ($LASTEXITCODE -ne 0) { Fail 'Postgres did not become ready.' }
 
-function Build-Image($tag, $project, $assembly) {
+function Build-Image($tag, $project, $assembly, $withOcr = 'false') {
   if ($NoBuild -and (Exists 'image' $tag)) { return }
   Write-Host "Building $tag..."
-  & $rt build -t $tag --build-arg "PROJECT=$project" --build-arg "ASSEMBLY=$assembly" $root | Out-Null
+  & $rt build -t $tag --build-arg "PROJECT=$project" --build-arg "ASSEMBLY=$assembly" --build-arg "WITH_OCR=$withOcr" $root | Out-Null
   if ($LASTEXITCODE -ne 0) { Fail "building $tag failed." }
 }
 
@@ -127,6 +127,8 @@ $brain = [ordered]@{
   'Memory__PassagePrefix'              = Setting 'MEMORY_PASSAGE_PREFIX'
   'Memory__ExtractFacts'               = Setting 'MEMORY_EXTRACT_FACTS' 'false'
   'Memory__ExtractionMode'             = Setting 'MEMORY_EXTRACTION_MODE' 'Review'
+  'Ocr__Path'                          = Setting 'TWIN_OCR_PATH'
+  'Ocr__Languages'                     = Setting 'TWIN_OCR_LANGUAGES' 'eng'
   'Twin__LocalModel__Provider'         = Setting 'LOCAL_MODEL_PROVIDER' 'None'
   'Twin__LocalModel__Endpoint'         = Setting 'LOCAL_MODEL_ENDPOINT' 'http://localhost/v1'
   'Twin__LocalModel__Model'            = Setting 'LOCAL_MODEL' 'none'
@@ -134,7 +136,7 @@ $brain = [ordered]@{
 }
 
 if ($Container) {
-  Build-Image 'twin-brain' 'src/Twin.Brain/Twin.Brain.csproj' 'Twin.Brain'
+  Build-Image 'twin-brain' 'src/Twin.Brain/Twin.Brain.csproj' 'Twin.Brain' (Setting 'TWIN_WITH_OCR' 'false')
   if (Exists 'container' 'twin-brain') { & $rt rm -f twin-brain | Out-Null }
   $runArgs = @('run', '-d', '--name', 'twin-brain', '--network', 'twin', '--restart', 'unless-stopped', '-p', '127.0.0.1:8080:8080',
     '-e', "ConnectionStrings__twindb=Host=twin-postgres;Database=twindb;Username=postgres;Password=$(Setting 'POSTGRES_PASSWORD')",
