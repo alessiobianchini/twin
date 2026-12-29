@@ -151,7 +151,9 @@ if ($Container) {
 } else {
   New-Item -ItemType Directory -Force $stateDir | Out-Null
   $pidFile = Join-Path $stateDir 'brain.pid'
-  if ((Test-Path $pidFile) -and (Get-Process -Id ([int](Get-Content $pidFile)) -ErrorAction SilentlyContinue)) {
+  # After a reboot the recorded number can belong to any other program: look at what is running, not only at the number.
+  $running = if (Test-Path $pidFile) { Get-CimInstance Win32_Process -Filter "ProcessId=$([int](Get-Content $pidFile))" -ErrorAction SilentlyContinue }
+  if ($running -and $running.CommandLine -match 'Twin\.Brain') {
     Write-Host 'The native Brain is already running: restart it with scripts/down.ps1 then up.ps1 to apply new settings.'
   } else {
     if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { Fail 'the .NET SDK is needed to run the Brain natively (or use -Container).' }
