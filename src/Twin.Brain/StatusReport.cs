@@ -32,7 +32,7 @@ public static class StatusInfo
         Func<string, string?> env, CancellationToken cancellationToken, EmbeddingHealth? embeddingHealth = null)
     {
         var persona = await db.PersonaVersions.AsNoTracking().OrderByDescending(v => v.Version).Select(v => v.Version).FirstOrDefaultAsync(cancellationToken);
-        var enabled = await db.PersonaSettings.AsNoTracking().Select(s => (bool?)s.Enabled).FirstOrDefaultAsync(cancellationToken) ?? true;
+        var enabled = await db.PersonaSettings.AsNoTracking().Select(s => (bool?)s.Enabled).SingleOrDefaultAsync(cancellationToken) ?? true;
         return new StatusReport(
             twin.Value.Provider == ChatProvider.Local ? "local: " + local.Value.Model : twin.Value.Model,
             twin.Value.Effort,
