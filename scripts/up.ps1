@@ -6,6 +6,7 @@
   services by hand: Postgres (pgvector) and the productivity MCP server in containers, and the Brain in a container
   (-Container) or natively with `dotnet run` (default). Natively, the Brain can reach services that listen on
   127.0.0.1 only, such as a default Ollama install, which a container cannot.
+  The Telegram bot starts the same way as the Brain when TELEGRAM_BOT_TOKEN is set in .env.
   Settings come from .env (see .env.example). Nothing is published except 127.0.0.1:8080 (the UI) and, without compose,
   127.0.0.1:5432 / 127.0.0.1:8081 for the native Brain. Data lives in the volume `twin-postgres` and survives scripts/down.ps1.
 .PARAMETER Container
@@ -165,5 +166,35 @@ if ($Container) {
 }
 
 if (-not (Wait-Url 'http://127.0.0.1:8080/health' 180)) { Fail 'the Brain did not become healthy: see .twin/brain.err (native) or `logs twin-brain`.' }
+
+# The bot keeps no state: it is always restarted, so a new token or chat id is picked up.
+& (Join-Path $PSScriptRoot 'down.ps1') -TelegramOnly
+if (Setting 'TELEGRAM_BOT_TOKEN') {
+  $telegram = [ordered]@{
+    'Telegram__BotToken'       = Setting 'TELEGRAM_BOT_TOKEN'
+    'Telegram__AllowedChatIds' = Setting 'TELEGRAM_ALLOWED_CHAT_IDS'
+    'Telegram__Language'       = Setting 'TELEGRAM_LANGUAGE' 'en'
+    'Telegram__BrainApiKey'    = Setting 'TWIN_SERVICE_KEY' (Setting 'TWIN_API_KEY')
+  }
+  if ($Container) {
+    Build-Image 'twin-telegram' 'src/Channels/Twin.Telegram/Twin.Telegram.csproj' 'Twin.Telegram'
+    $runArgs = @('run', '-d', '--name', 'twin-telegram', '--network', 'twin', '--restart', 'unless-stopped', '-e', 'services__brain__http__0=http://twin-brain:8080')
+    foreach ($k in $telegram.Keys) { $runArgs += @('-e', "$k=$($telegram[$k])") }
+    & $rt @runArgs 'twin-telegram' | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail 'could not start the Telegram bot container.' }
+  } else {
+    New-Item -ItemType Directory -Force $stateDir | Out-Null
+    $env:services__brain__http__0 = 'http://127.0.0.1:8080'
+    foreach ($k in $telegram.Keys) { Set-Item -Path "Env:$k" -Value $telegram[$k] }
+    $proc = Start-Process dotnet -ArgumentList 'run', '--project', 'src/Channels/Twin.Telegram', '--no-launch-profile', '-c', 'Release' `
+      -WorkingDirectory $root -WindowStyle Hidden -PassThru `
+      -RedirectStandardOutput (Join-Path $stateDir 'telegram.log') -RedirectStandardError (Join-Path $stateDir 'telegram.err')
+    Set-Content (Join-Path $stateDir 'telegram.pid') $proc.Id
+  }
+  Write-Host 'The Telegram bot is starting: its log is .twin/telegram.log (native) or `logs twin-telegram`.'
+  if (-not (Setting 'TELEGRAM_ALLOWED_CHAT_IDS')) {
+    Write-Host 'TELEGRAM_ALLOWED_CHAT_IDS is empty: send the bot a message, copy the chat id from its log into .env and run this script again.'
+  }
+}
 Write-Host 'Twin is up: http://127.0.0.1:8080/  (sign in with TWIN_API_KEY from .env)'
 Write-Host 'Stop it with scripts/down.ps1 (your data stays in the volume twin-postgres).'
