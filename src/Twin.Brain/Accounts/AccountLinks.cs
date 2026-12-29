@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Twin.Brain.Accounts;
@@ -5,10 +7,14 @@ namespace Twin.Brain.Accounts;
 /// <summary>Helpers for linking a Google account from the UI. The Productivity server does the OAuth; the Brain only relays the link.</summary>
 public static partial class AccountLinks
 {
-    public const int MaxNameLength = 40;
+    /// <summary>What the accounts server takes: 1 to 32 lowercase letters, digits or hyphens.</summary>
+    public const int MaxNameLength = 32;
     public const string DefaultName = "google";
 
     private const string GoogleSignInHost = "accounts.google.com";
+
+    [GeneratedRegex("[^a-z0-9]+")]
+    private static partial Regex InvalidCharacters();
 
     [GeneratedRegex(@"https://\S+")]
     private static partial Regex UrlPattern();
@@ -31,12 +37,10 @@ public static partial class AccountLinks
 
     public static string CleanName(string? name)
     {
-        var text = name?.Trim();
-        if (string.IsNullOrEmpty(text))
-        {
-            return DefaultName;
-        }
-
-        return text.Length > MaxNameLength ? text[..MaxNameLength] : text;
+        // Decomposed, so that an accented letter keeps its base letter.
+        var plain = string.Concat((name ?? "").Normalize(NormalizationForm.FormD).Where(c => char.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
+        var text = InvalidCharacters().Replace(plain.ToLowerInvariant(), "-").Trim('-');
+        text = text.Length > MaxNameLength ? text[..MaxNameLength].TrimEnd('-') : text;
+        return text.Length == 0 ? DefaultName : text;
     }
 }
