@@ -69,6 +69,24 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
     });
 
     [E2EFact]
+    public Task A_deleted_conversation_leaves_the_chat_and_the_history() => RunAsync("delete-chat", async page =>
+    {
+        await SignInAsync(page);
+        await Assertions.Expect(page.Locator("#delete-chat")).ToBeHiddenAsync();
+        await page.Locator("#input").FillAsync("Throwaway question");
+        await page.Locator("#send").ClickAsync();
+        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync(StubModelServer.Reply);
+        await Assertions.Expect(page.Locator("#history")).ToContainTextAsync("Throwaway question");
+
+        page.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
+        await page.Locator("#delete-chat").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#log")).Not.ToContainTextAsync("Throwaway question");
+        await Assertions.Expect(page.Locator("#history")).Not.ToContainTextAsync("Throwaway question");
+        await Assertions.Expect(page.Locator("#delete-chat")).ToBeHiddenAsync();
+    });
+
+    [E2EFact]
     public Task A_proposed_fact_is_accepted_from_the_review_queue() => RunAsync("review", async page =>
     {
         await SignInAsync(page);
