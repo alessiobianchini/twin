@@ -169,6 +169,7 @@ function show(view) {
   if (view === 'review') loadCandidates();
   if (view === 'memory') { loadFacts(true); loadEpisodes(); }
   if (view === 'persona') { loadPersona(); loadTtestScores(); }
+  if (view === 'activity') loadActivity();
   if (view === 'status') { loadStatus(); loadDevices(); loadAccounts(); loadReminders(); loadDocuments(); loadAutonomy(); }
 }
 document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
@@ -807,6 +808,33 @@ async function loadAutonomy() {
   } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
 }
 $('reload-status').addEventListener('click', () => { loadStatus(); loadDevices(); loadAccounts(); loadReminders(); loadDocuments(); loadAutonomy(); });
+
+/* ---------- activity: the audit log, read only ---------- */
+let activityNext = null;
+let activityRequest = 0;
+async function loadActivity(more = false) {
+  const box = $('activity'); const select = $('activity-tool'); const request = ++activityRequest;
+  const query = new URLSearchParams({ tool: select.value, failed: $('activity-failed').checked });
+  if (more && activityNext) query.set('before', activityNext);
+  try {
+    const page = await api('/autonomy/activity?' + query);
+    if (request !== activityRequest) return; // a later choice was made while this one was loading
+    const chosen = select.value;
+    select.replaceChildren(h('option', { value: '' }, t('act.all')), ...page.tools.map((name) => h('option', { value: name }, name)));
+    select.value = chosen;
+    if (!more) box.replaceChildren();
+    for (const item of page.items) {
+      box.append(h('div', { class: 'glass card' }, h('strong', {}, item.tool + (item.isError ? ' · ' + t('auto.failed') : '')),
+        h('div', { class: 'meta' }, new Date(item.at).toLocaleString(lang) + ' · ' + t('act.' + item.decision)), item.outcome ? h('div', {}, item.outcome) : ''));
+    }
+    if (!box.children.length) box.append(h('p', { class: 'lead' }, t('act.none')));
+    activityNext = page.next; $('activity-more').hidden = !page.next;
+  } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
+}
+$('reload-activity').addEventListener('click', () => loadActivity());
+$('activity-tool').addEventListener('change', () => loadActivity());
+$('activity-failed').addEventListener('change', () => loadActivity());
+$('activity-more').addEventListener('click', () => loadActivity(true));
 
 /* ---------- start ---------- */
 function initLangSelects() {

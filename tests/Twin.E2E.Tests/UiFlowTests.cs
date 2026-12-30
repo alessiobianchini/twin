@@ -219,13 +219,30 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
     {
         await SignInAsync(page);
 
-        foreach (var view in new[] { "review", "memory", "import", "persona", "status", "chat" })
+        foreach (var view in new[] { "review", "memory", "import", "persona", "activity", "status", "chat" })
         {
             await page.Locator($"button.nav[data-view={view}]").ClickAsync();
             await Assertions.Expect(page.Locator($"#view-{view}")).ToBeVisibleAsync();
             await Assertions.Expect(page.Locator($"#view-{view} h2").First).ToBeVisibleAsync();
             await page.WaitForTimeoutAsync(500); // lets the view's own requests finish; the app polls, so the network is never idle
         }
+    });
+
+    [E2EFact]
+    public Task The_activity_page_shows_what_was_done_and_can_show_only_failures() => RunAsync("activity", async page =>
+    {
+        await SignInAsync(page);
+        await page.Locator("button.nav[data-view=activity]").ClickAsync();
+        var cards = page.Locator("#activity .card");
+
+        await Assertions.Expect(cards.Filter(new() { HasText = "e2e_worked" })).ToContainTextAsync("confirmed by you");
+        await page.Locator("#activity-failed").CheckAsync();
+        await Assertions.Expect(cards.Filter(new() { HasText = "e2e_worked" })).ToHaveCountAsync(0);
+        await Assertions.Expect(cards.Filter(new() { HasText = "e2e_failed" })).ToContainTextAsync("failed");
+        await page.Locator("#activity-failed").UncheckAsync();
+        await page.Locator("#activity-tool").SelectOptionAsync("e2e_worked");
+        await Assertions.Expect(cards).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator("#activity-more")).ToBeHiddenAsync();
     });
 
     [E2EFact]

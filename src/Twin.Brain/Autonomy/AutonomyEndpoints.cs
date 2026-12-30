@@ -78,6 +78,10 @@ public static class AutonomyEndpoints
             return Results.Ok(AutonomyDigest.Build(entries, name => risks.TryGetValue(name, out var risk) ? risk : null));
         });
 
+        // Everything, not only what ran on its own: also what was asked, confirmed, rejected or refused.
+        autonomy.MapGet("/activity", async (string? tool, bool? failed, long? before, TwinDbContext db, CancellationToken ct) =>
+            Results.Ok(await ActivityLog.GetAsync(db, string.IsNullOrWhiteSpace(tool) ? null : tool, failed ?? false, before, ct)));
+
         // One click to take back what Twin did on its own: a saved fact is forgotten (recoverable for 30 days), a reminder is cancelled.
         autonomy.MapPost("/undo/{auditId:long}", async (long auditId, TwinDbContext db, Twin.Brain.Memory.MemoryStore store, Twin.Brain.Reminders.ReminderStore reminders, CancellationToken ct) =>
         {

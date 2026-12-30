@@ -46,7 +46,9 @@ never go to Claude. You see, edit, export and delete it on the Persona screen; e
 |---|---|---|
 | Read | listing events, searching memory | runs |
 | Write | saving a fact, creating a reminder | runs, unless this conversation has read external content (email, web, documents): then it asks |
-| Dangerous | sending an email or message, creating or moving a calendar event | always asks: Confirm / Cancel in the chat or on Telegram |
+| Dangerous | sending or answering an email, creating or moving a calendar event, completing or changing a task | always asks: Confirm / Cancel in the chat or on Telegram |
+
+Activity lists every tool Twin used, asked to use or was refused, with what came of it; you can show one tool, or only what failed.
 
 In Status > Autonomy you can make a write action ask first every time, or only the first N times (type N next to the tool: once you
 have confirmed it N times it runs on its own again). Rules only tighten, never relax. The digest lists what ran by itself in the
