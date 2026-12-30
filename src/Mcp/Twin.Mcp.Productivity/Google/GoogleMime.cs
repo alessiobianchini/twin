@@ -63,10 +63,32 @@ public static partial class GoogleMime
         return null;
     }
 
+    /// <summary>The files of the message, in order. Pictures shown inside the text (logos, signatures) are left out.</summary>
+    public static IEnumerable<EmailAttachment> Attachments(MessagePart? part)
+    {
+        if (part is null)
+        {
+            yield break;
+        }
+
+        var inline = part.Headers?.Any(h => string.Equals(h.Name, "Content-Disposition", StringComparison.OrdinalIgnoreCase)
+            && h.Value.TrimStart().StartsWith("inline", StringComparison.OrdinalIgnoreCase)) ?? false;
+        var type = part.MimeType ?? "";
+        if (!string.IsNullOrEmpty(part.Filename) && part.Body is { } body && !(inline && type.StartsWith("image/", StringComparison.OrdinalIgnoreCase)))
+        {
+            yield return new(body.AttachmentId ?? "", part.Filename, type, body.Size ?? 0, body.Data is { } data ? FromBase64Url(data) : null);
+        }
+
+        foreach (var file in (part.Parts ?? []).SelectMany(Attachments))
+        {
+            yield return file;
+        }
+    }
+
     private static string ToBase64Url(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    private static byte[] FromBase64Url(string value)
+    public static byte[] FromBase64Url(string value)
     {
         var base64 = value.Replace('-', '+').Replace('_', '/');
         return Convert.FromBase64String(base64.PadRight(base64.Length + (4 - base64.Length % 4) % 4, '='));

@@ -89,11 +89,24 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
     {
         var message = await graph.Me.Messages[id].GetAsync(request =>
         {
-            request.QueryParameters.Select = ["id", "from", "subject", "receivedDateTime", "body"];
+            request.QueryParameters.Select = ["id", "from", "subject", "receivedDateTime", "body", "hasAttachments"];
             request.Headers.Add("Prefer", "outlook.body-content-type=\"text\"");
         }, cancellationToken) ?? throw new InvalidOperationException($"Email {id} not found.");
 
-        return new EmailDetail(message.Id!, Sender(message), message.Subject ?? "", message.ReceivedDateTime ?? DateTimeOffset.MinValue, message.Body?.Content ?? "");
+        return new EmailDetail(message.Id!, Sender(message), message.Subject ?? "", message.ReceivedDateTime ?? DateTimeOffset.MinValue, message.Body?.Content ?? "",
+            message.HasAttachments == true ? await AttachmentsAsync(id, cancellationToken) : []);
+    }
+
+    public async Task<byte[]?> GetAttachmentAsync(string emailId, EmailAttachment attachment, CancellationToken cancellationToken) =>
+        (await graph.Me.Messages[emailId].Attachments[attachment.Id].GetAsync(cancellationToken: cancellationToken) as FileAttachment)?.ContentBytes;
+
+    private async Task<IReadOnlyList<EmailAttachment>> AttachmentsAsync(string emailId, CancellationToken cancellationToken)
+    {
+        var page = await graph.Me.Messages[emailId].Attachments.GetAsync(
+            request => request.QueryParameters.Select = ["id", "name", "contentType", "size", "isInline"], cancellationToken);
+        return [.. (page?.Value ?? [])
+            .Where(a => a.IsInline != true || a.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
+            .Select(a => new EmailAttachment(a.Id!, a.Name ?? "", a.ContentType ?? "", a.Size ?? 0))];
     }
 
     public async Task<IReadOnlyList<SentEmail>> ListSentEmailsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, int max, CancellationToken cancellationToken)

@@ -45,6 +45,9 @@ public static class DocumentReader
     /// <summary>Most scanned pages read in one document.</summary>
     public const int MaxScannedPages = 50;
 
+    /// <summary>A small .docx can unpack to gigabytes. A long book is about 20 million characters of XML.</summary>
+    private const long MaxWordXmlChars = 20_000_000;
+
     private const int MinScanPixels = 200;
 
     /// <summary>An A3 page at 600 dpi is about 70 million.</summary>
@@ -80,7 +83,7 @@ public static class DocumentReader
         using var zip = ZipFile.OpenRead(path);
         var entry = zip.GetEntry("word/document.xml") ?? throw new InvalidDataException("word/document.xml is missing.");
         using var stream = entry.Open();
-        var document = XDocument.Load(XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit }));
+        var document = XDocument.Load(XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, MaxCharactersInDocument = MaxWordXmlChars }));
         var lines = new StringBuilder();
         foreach (var paragraph in document.Descendants(W + "p"))
         {

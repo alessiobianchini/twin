@@ -35,8 +35,11 @@ public sealed class McpToolHub(
     private readonly ConcurrentDictionary<string, ServerState> _servers = new();
     private readonly ILogger _logger = loggerFactory.CreateLogger<McpToolHub>();
 
-    /// <summary>Tools that only a Brain job may call (the memory import), never the model: they would let it read mail in bulk.</summary>
-    public static readonly IReadOnlySet<string> ImportOnlyTools = new HashSet<string> { "list_sent_emails" };
+    /// <summary>
+    /// Tools that only the Brain itself may call, never the model: the memory import's, which would let it read mail in bulk, and the
+    /// one that returns the bytes of an attachment, which read_attachment turns into text.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ImportOnlyTools = new HashSet<string> { "list_sent_emails", Documents.ReadAttachmentTool.FetchTool };
 
     public static IReadOnlyList<ITwinTool> OfferedToAgent(IEnumerable<ITwinTool> tools) =>
         [.. tools.Where(t => !ImportOnlyTools.Contains(t.Name))];
