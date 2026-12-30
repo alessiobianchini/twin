@@ -46,7 +46,7 @@ never go to Claude. You see, edit, export and delete it on the Persona screen; e
 |---|---|---|
 | Read | listing events, searching memory | runs |
 | Write | saving a fact, creating a reminder | runs, unless this conversation has read external content (email, web, documents): then it asks |
-| Dangerous | sending or answering an email, creating or moving a calendar event, completing or changing a task | always asks: Confirm / Cancel in the chat or on Telegram |
+| Dangerous | sending or answering an email, creating, moving or deleting a calendar event, completing or changing a task | always asks: Confirm / Cancel in the chat or on Telegram |
 
 Activity lists every tool Twin used, asked to use or was refused, with what came of it; you can show one tool, or only what failed.
 

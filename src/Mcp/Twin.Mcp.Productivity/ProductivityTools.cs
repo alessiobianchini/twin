@@ -109,22 +109,10 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         DateTimeOffset? newEnd = end is null ? null : ParseLocalTime(end, nameof(end));
 
         var (target, writer) = await CalendarWriterAsync(account, cancellationToken);
-        var current = await CallAsync(target, () => writer.GetEventAsync(id, cancellationToken));
-
-        // The user confirmed by reading the title, so it must belong to the event that moves.
-        if (!string.Equals(current.Subject.Trim(), subject.Trim(), StringComparison.Ordinal))
-        {
-            throw new McpException("The event with this id has another title, so nothing was moved. Call list_events again and use the id and title it returns.");
-        }
-
+        var current = await OwnEventAsync(target, writer, id, subject, cancellationToken);
         if (current.IsAllDay)
         {
             throw new McpException("This is an all-day event: the user must move it in the calendar app.");
-        }
-
-        if (current.HasOtherPeople)
-        {
-            throw new McpException("Other people are in this event, and moving it would reach them too: the user must move it in the calendar app.");
         }
 
         var endUtc = newEnd ?? startUtc + (current.End - current.Start);
@@ -135,6 +123,47 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
             return true;
         });
         return $"Event '{subject}' moved in '{target.Name}': {Local(startUtc)} to {Local(endUtc)}.";
+    }
+
+    [McpServerTool(Name = "cancel_event", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = true)]
+    [Description("Deletes one event of a linked Google account. Get its id, title and start from list_events first.")]
+    public async Task<string> CancelEventAsync(
+        [Description("Event id, as returned by list_events.")] string id,
+        [Description("Title, exactly as returned by list_events: the user sees it when asked to confirm.")] string subject,
+        [Description("Start in the user's time zone, yyyy-MM-ddTHH:mm, as returned by list_events: the user sees it when asked to confirm.")] string start,
+        [Description("Account. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var (target, writer) = await CalendarWriterAsync(account, cancellationToken);
+        var current = await OwnEventAsync(target, writer, id, subject, cancellationToken);
+
+        // Several events can share a title, a weekly one for instance: the day the user read must be the right one too.
+        var actual = Local(current.Start);
+        if (start.Trim().Length < 16 || !actual.StartsWith(start.Trim()[..16], StringComparison.Ordinal))
+        {
+            throw new McpException($"Nothing was deleted: this event starts at {actual}. If it is the right one, call again with that start.");
+        }
+
+        await CallAsync(target, async () =>
+        {
+            await writer.CancelEventAsync(id, cancellationToken);
+            return true;
+        });
+        return $"Event '{subject}' of {actual} deleted from '{target.Name}'.";
+    }
+
+    /// <summary>The event, once it is known to be the one the user read about and nobody else's.</summary>
+    private async Task<EventDetail> OwnEventAsync(AccountInfo target, ICalendarWriter writer, string id, string subject, CancellationToken cancellationToken)
+    {
+        var current = await CallAsync(target, () => writer.GetEventAsync(id, cancellationToken));
+        if (!string.Equals(current.Subject.Trim(), subject.Trim(), StringComparison.Ordinal))
+        {
+            throw new McpException("The event with this id has another title, so nothing was changed. Call list_events again and use the id and title it returns.");
+        }
+
+        return current.HasOtherPeople
+            ? throw new McpException("Other people are in this event, and changing it would reach them too: the user must do it in the calendar app.")
+            : current;
     }
 
     [McpServerTool(Name = "list_emails", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]

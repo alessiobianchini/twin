@@ -225,6 +225,7 @@
   "action.title.draft_reply": "¿Guardar esta respuesta como borrador?",
   "action.title.create_event": "¿Crear este evento?",
   "action.title.move_event": "¿Mover este evento?",
+  "action.title.cancel_event": "¿Eliminar este evento?",
   "action.title.create_task": "¿Crear esta tarea?",
   "action.title.complete_task": "¿Cambiar el estado de esta tarea?",
   "action.title.update_task": "¿Cambiar esta tarea?",

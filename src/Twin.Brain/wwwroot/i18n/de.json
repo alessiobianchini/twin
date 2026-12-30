@@ -225,6 +225,7 @@
   "action.title.draft_reply": "Diese Antwort als Entwurf speichern?",
   "action.title.create_event": "Diesen Termin erstellen?",
   "action.title.move_event": "Diesen Termin verschieben?",
+  "action.title.cancel_event": "Diesen Termin löschen?",
   "action.title.create_task": "Diese Aufgabe erstellen?",
   "action.title.complete_task": "Status dieser Aufgabe ändern?",
   "action.title.update_task": "Diese Aufgabe ändern?",
