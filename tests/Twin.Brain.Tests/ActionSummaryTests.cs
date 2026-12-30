@@ -77,4 +77,14 @@ public class ActionSummaryTests
 
         Assert.Equal("a[2Jb\nc\tde", text);
     }
+
+    [Theory]
+    [InlineData("complete_task")]
+    [InlineData("update_task")]
+    public async Task A_task_is_shown_by_its_title_not_its_id(string tool)
+    {
+        var text = await ActionSummary.DescribeAsync(tool, Input(new { id = "L1/T1", title = "Pay the bill" }), _ => Task.FromResult<string?>(null));
+
+        Assert.Equal("title: Pay the bill", text);
+    }
 }

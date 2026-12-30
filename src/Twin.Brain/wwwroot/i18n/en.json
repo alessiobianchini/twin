@@ -211,6 +211,8 @@
   "action.title.create_event": "Create this event?",
   "action.title.move_event": "Move this event?",
   "action.title.create_task": "Create this task?",
+  "action.title.complete_task": "Change the state of this task?",
+  "action.title.update_task": "Change this task?",
   "action.title.schedule_reminder": "Set this reminder?",
   "action.title.cancel_reminder": "Cancel this reminder?",
   "auto.title": "What Twin may do on its own",

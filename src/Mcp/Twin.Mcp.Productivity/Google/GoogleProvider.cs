@@ -178,7 +178,7 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
             request.ShowCompleted = false;
             request.MaxResults = 100;
             var page = await request.ExecuteAsync(cancellationToken);
-            items.AddRange((page.Items ?? []).Select(t => ToTaskItem(t, list.Title ?? "")));
+            items.AddRange((page.Items ?? []).Select(t => ToTaskItem(t, list.Id, list.Title ?? "")));
         }
 
         return items;
@@ -190,14 +190,35 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
         var created = await tasks.Tasks.Insert(new GoogleTask
         {
             Title = title,
-            // Google Tasks keeps only the date part of "due". DateOnly refuses any format with a time in it, so the time is added as text.
-            Due = due is { } day ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T00:00:00.000Z" : null,
+            Due = DueText(due),
         }, list.Id).ExecuteAsync(cancellationToken);
-        return ToTaskItem(created, list.Title ?? "");
+        return ToTaskItem(created, list.Id, list.Title ?? "");
     }
 
-    private static TaskItem ToTaskItem(GoogleTask task, string listName) =>
-        new(task.Id, task.Title ?? "", listName,
+    public async Task<TaskItem> GetTaskAsync(string id, CancellationToken cancellationToken)
+    {
+        var (list, task) = SplitTaskId(id);
+        return ToTaskItem(await tasks.Tasks.Get(list, task).ExecuteAsync(cancellationToken), list, "");
+    }
+
+    public Task UpdateTaskAsync(string id, TaskChange change, CancellationToken cancellationToken)
+    {
+        var (list, task) = SplitTaskId(id);
+        return tasks.Tasks.Patch(new GoogleTask
+        {
+            Title = change.Title,
+            Due = DueText(change.Due),
+            Status = change.Completed switch { true => "completed", false => "needsAction", null => null },
+        }, list, task).ExecuteAsync(cancellationToken);
+    }
+
+    private static (string List, string Task) SplitTaskId(string id) => id.Split('/') is [var list, var task] ? (list, task) : throw new ArgumentException("Not a task id.", nameof(id));
+
+    // Google Tasks keeps only the date part of "due". DateOnly refuses any format with a time in it, so the time is added as text.
+    private static string? DueText(DateOnly? due) => due is { } day ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T00:00:00.000Z" : null;
+
+    private static TaskItem ToTaskItem(GoogleTask task, string listId, string listName) =>
+        new($"{listId}/{task.Id}", task.Title ?? "", listName,
             task.Due is { Length: >= 10 } due ? DateOnly.ParseExact(due[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture) : null);
 
     private DateTimeOffset ToUtc(EventDateTime? value)

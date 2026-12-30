@@ -27,8 +27,9 @@ public static class ActionSummary
             return text;
         }
 
-        // The accounts server moves an event only if this title belongs to the id: the title is what the user can check.
-        var skipId = tool == "move_event" && input.TryGetValue("subject", out var subject) && !string.IsNullOrWhiteSpace(Value(subject));
+        // The accounts server changes an event or a task only if this title belongs to the id: the title is what the user can check.
+        var titleKey = tool switch { "move_event" => "subject", "complete_task" or "update_task" => "title", _ => null };
+        var skipId = titleKey is not null && input.TryGetValue(titleKey, out var title) && !string.IsNullOrWhiteSpace(Value(title));
 
         var lines = new StringBuilder();
         foreach (var (key, value) in input)

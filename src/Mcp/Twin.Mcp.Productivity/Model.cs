@@ -22,7 +22,11 @@ public sealed record EmailDetail(string Id, string From, string Subject, DateTim
 /// <summary>An email the user sent (plain text). Used only by the memory import, never offered to the agent.</summary>
 public sealed record SentEmail(string Id, DateTimeOffset SentAt, string Subject, string Body);
 
+/// <param name="Id">The provider's list id and task id, "list/task": both suites need the list to find a task.</param>
 public sealed record TaskItem(string Id, string Title, string ListName, DateOnly? Due);
+
+/// <summary>What to change in a task; null leaves it as it is.</summary>
+public sealed record TaskChange(string? Title = null, DateOnly? Due = null, bool? Completed = null);
 
 /// <summary>One linked account of one suite. All times are UTC.</summary>
 public interface IProductivityProvider
@@ -38,6 +42,8 @@ public interface IProductivityProvider
     Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken);
     Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken);
     Task<TaskItem> CreateTaskAsync(string title, DateOnly? due, CancellationToken cancellationToken);
+    Task<TaskItem> GetTaskAsync(string id, CancellationToken cancellationToken);
+    Task UpdateTaskAsync(string id, TaskChange change, CancellationToken cancellationToken);
 }
 
 /// <summary>A provider that can also change the calendar. Only Google for now. All times are UTC.</summary>

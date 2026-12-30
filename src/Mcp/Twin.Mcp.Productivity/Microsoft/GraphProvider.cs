@@ -156,7 +156,7 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
                 request.QueryParameters.Filter = "status ne 'completed'";
                 request.QueryParameters.Top = 100;
             }, cancellationToken);
-            items.AddRange((tasks?.Value ?? []).Select(t => ToTaskItem(t, list.DisplayName ?? "")));
+            items.AddRange((tasks?.Value ?? []).Select(t => ToTaskItem(t, list.Id!, list.DisplayName ?? "")));
         }
 
         return items;
@@ -172,14 +172,49 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
         var created = await graph.Me.Todo.Lists[target.Id].Tasks.PostAsync(new TodoTask
         {
             Title = title,
-            DueDateTime = due is { } d ? new DateTimeTimeZone { DateTime = d.ToString("yyyy-MM-dd") + "T00:00:00", TimeZone = "UTC" } : null,
+            DueDateTime = due is { } d ? DueTime(d) : null,
         }, cancellationToken: cancellationToken) ?? throw new InvalidOperationException("Graph returned no task.");
 
-        return ToTaskItem(created, target.DisplayName ?? "");
+        return ToTaskItem(created, target.Id!, target.DisplayName ?? "");
     }
 
-    private static TaskItem ToTaskItem(TodoTask task, string listName) =>
-        new(task.Id!, task.Title ?? "", listName, task.DueDateTime?.DateTime is { } due ? DateOnly.FromDateTime(DateTime.Parse(due)) : null);
+    public async Task<TaskItem> GetTaskAsync(string id, CancellationToken cancellationToken)
+    {
+        var (list, task) = SplitTaskId(id);
+        var found = await graph.Me.Todo.Lists[list].Tasks[task].GetAsync(cancellationToken: cancellationToken) ?? throw new InvalidOperationException("Graph returned no task.");
+        return ToTaskItem(found, list, "");
+    }
+
+    public Task UpdateTaskAsync(string id, TaskChange change, CancellationToken cancellationToken)
+    {
+        var (list, task) = SplitTaskId(id);
+        // Graph sends every property that was set, null ones too: set only what changes.
+        var body = new TodoTask();
+        if (change.Title is { } title)
+        {
+            body.Title = title;
+        }
+
+        if (change.Due is { } due)
+        {
+            body.DueDateTime = DueTime(due);
+        }
+
+        if (change.Completed is { } completed)
+        {
+            body.Status = completed ? global::Microsoft.Graph.Models.TaskStatus.Completed : global::Microsoft.Graph.Models.TaskStatus.NotStarted;
+        }
+
+        return graph.Me.Todo.Lists[list].Tasks[task].PatchAsync(body, cancellationToken: cancellationToken);
+    }
+
+    private static (string List, string Task) SplitTaskId(string id) => id.Split('/') is [var list, var task] ? (list, task) : throw new ArgumentException("Not a task id.", nameof(id));
+
+    private static DateTimeTimeZone DueTime(DateOnly day) =>
+        new() { DateTime = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + "T00:00:00", TimeZone = "UTC" };
+
+    private static TaskItem ToTaskItem(TodoTask task, string listId, string listName) =>
+        new($"{listId}/{task.Id}", task.Title ?? "", listName, task.DueDateTime?.DateTime is { } due ? DateOnly.FromDateTime(DateTime.Parse(due)) : null);
 
     private static string Sender(Message message) =>
         message.From?.EmailAddress is { } from ? $"{from.Name} <{from.Address}>" : "";
