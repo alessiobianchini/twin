@@ -226,7 +226,7 @@ public sealed class FactExtractionService(
                     scope.ServiceProvider.GetRequiredService<MemoryStore>(), candidates, job.UserText, job.ConversationId, stoppingToken);
                 logger.LogInformation("Fact extraction: {Saved} of {Found} facts saved", saved, candidates.Count);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Fact extraction failed for one message: it is skipped");
             }

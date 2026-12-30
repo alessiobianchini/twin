@@ -84,7 +84,7 @@ public sealed class TelegramBotService(
                 await HandleCallbackAsync(callback, cancellationToken);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogError(ex, "Failed to handle update {UpdateId} from chat {ChatId}", update.Id, id);
             await bot.SendMessage(id, _text.Error, cancellationToken: cancellationToken);

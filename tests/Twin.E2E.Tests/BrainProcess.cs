@@ -19,7 +19,7 @@ public sealed class BrainProcess : IAsyncDisposable
 
     public BrainProcess(int stubPort)
     {
-        var server = Environment.GetEnvironmentVariable("TWIN_TEST_POSTGRES")!.TrimEnd(';');
+        var server = Microsoft.Extensions.Hosting.PostgresConnection.WithoutKerberos(Environment.GetEnvironmentVariable("TWIN_TEST_POSTGRES"))!.TrimEnd(';');
         _adminConnection = server + ";Database=postgres";
         ConnectionString = server + ";Database=" + Database;
 

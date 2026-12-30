@@ -330,7 +330,7 @@ public sealed class MemoryMaintenanceService(IServiceScopeFactory scopes, ILogge
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<MemoryStore>().MaintainAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Memory maintenance failed");
             }

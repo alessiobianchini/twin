@@ -200,7 +200,7 @@ public sealed class ImportService(
                 tracker.Set(work.JobId, final);
                 logger.LogInformation("Import {JobId}: {Added} candidates queued, {Duplicates} duplicates, {Refused} refused, {Skipped} pieces skipped", work.JobId, final.Added, final.Duplicates, final.Refused, final.Skipped);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Import {JobId} failed", work.JobId);
                 tracker.Set(work.JobId, new ImportProgress(ImportState.Failed, 0, 0, 0, 0, 0, "The import failed; see the Brain log."));

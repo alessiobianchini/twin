@@ -24,7 +24,7 @@ public class AccountRegistryTests
     public async Task A_google_account_without_a_saved_token_has_an_expired_sign_in()
     {
         // A throwaway database, removed at the end.
-        var connection = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable))
+        var connection = new NpgsqlConnectionStringBuilder(global::Microsoft.Extensions.Hosting.PostgresConnection.WithoutKerberos(Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable)))
         {
             Database = "twin_test_" + Guid.NewGuid().ToString("N"), Pooling = false,
         }.ConnectionString;
