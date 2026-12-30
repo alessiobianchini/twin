@@ -38,10 +38,15 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
+/* For screen readers: says a text once. The chat itself is not a live region, because it changes at every word of a reply. */
+function say(text) { $('said').textContent = text; }
+/* When the focused button goes away the browser drops the focus: put it here, unless the user already moved on. */
+function keepFocus(el) { if (document.activeElement === document.body || !document.activeElement) el.focus(); }
+
 let toastTimer;
 function toast(text, bad) {
   const t = $('toast');
-  t.textContent = text; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false;
+  t.textContent = text; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false; say(text);
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3800);
 }
 
@@ -163,7 +168,10 @@ setInterval(() => { if (!$('app').hidden) pollReminders(); }, 30000);
 
 /* ---------- navigation ---------- */
 function show(view) {
-  document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.nav').forEach((b) => {
+    b.classList.toggle('active', b.dataset.view === view);
+    if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'view-' + view; });
   if (view === 'import') loadMailForm();
   if (view === 'review') loadCandidates();
@@ -198,10 +206,10 @@ function addCorrectable(box, original) {
         try {
           const r = await api('/persona/corrections', { method: 'POST', body: { original, edited: area.value } });
           toast(!r.recorded ? t('corr.off') : r.newSuggestions ? t('corr.suggested') : t('corr.saved'));
-          area.remove(); row.remove(); link.hidden = false;
+          area.remove(); row.remove(); link.hidden = false; keepFocus(link);
         } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
       } }, t('corr.save')),
-      h('button', { class: 'btn ghost small', onclick: () => { area.remove(); row.remove(); link.hidden = false; } }, t('action.cancel')));
+      h('button', { class: 'btn ghost small', onclick: () => { area.remove(); row.remove(); link.hidden = false; keepFocus(link); } }, t('action.cancel')));
     link.hidden = true; box.append(area, row); area.focus();
   } }, t('corr.edit'));
   box.append(h('div', {}, link));
@@ -209,9 +217,9 @@ function addCorrectable(box, original) {
 
 const TITLES = new Set(['forget', 'restore_memory', 'remember', 'send_email', 'reply_email', 'draft_reply', 'create_draft', 'create_event', 'move_event', 'cancel_event', 'create_task', 'complete_task', 'update_task', 'schedule_reminder', 'cancel_reminder']);
 function addAction(a) {
-  const card = h('div', { class: 'action' });
+  const card = h('div', { class: 'action', tabindex: '-1' });
   const pretty = a.summary || (() => { try { return JSON.stringify(JSON.parse(a.inputJson), null, 2); } catch { return a.inputJson; } })();
-  const finish = (label) => { card.classList.add('done'); card.querySelector('.row').replaceChildren(h('span', { class: 'hint' }, label)); };
+  const finish = (label) => { card.classList.add('done'); card.querySelector('.row').replaceChildren(h('span', { class: 'hint' }, label)); say(label); keepFocus(card); };
   const resolve = async (confirm) => {
     card.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     try {
@@ -219,17 +227,20 @@ function addAction(a) {
       finish(t(confirm ? 'action.confirmed' : 'action.rejected')); handleResponse(r);
     } catch (e) { if (!(e instanceof AuthError)) { toast(e.message, true); finish(t('action.stale')); } }
   };
+  const title = TITLES.has(a.tool) ? t('action.title.' + a.tool) : t('action.title', { tool: a.tool });
   card.append(
-    h('h4', {}, TITLES.has(a.tool) ? t('action.title.' + a.tool) : t('action.title', { tool: a.tool })), h('pre', { class: a.summary ? 'plain' : '' }, pretty),
+    h('h4', {}, title), h('pre', { class: a.summary ? 'plain' : '' }, pretty),
     h('div', { class: 'row' }, h('button', { class: 'btn primary small', onclick: () => resolve(true) }, t('action.confirm')), h('button', { class: 'btn ghost small', onclick: () => resolve(false) }, t('action.cancel'))));
   $('log').append(card); $('log').scrollTop = $('log').scrollHeight;
+  return title + '\n' + pretty;
 }
 
 function handleResponse(r) {
   if (!r) return;
   conversationId = r.conversationId; sessionStorage.setItem('twin.conv', conversationId); $('delete-chat').hidden = false;
   if (r.reply) addCorrectable(addMsg('twin', r.reply), r.reply);
-  (r.pendingActions || []).forEach(addAction);
+  const asked = (r.pendingActions || []).map(addAction);
+  if (r.reply || asked.length) say([r.reply, ...asked].filter(Boolean).join('\n'));
 }
 
 /* Reads the server-sent events of /chat/stream; calls onEvent(type, data) for each one. */
@@ -268,7 +279,7 @@ $('composer').addEventListener('submit', async (ev) => {
   const text = $('input').value.trim();
   if (!text || busy) return;
   closeSearch(); setBusy(true); $('input').value = ''; autoGrow();
-  addMsg('me', text);
+  addMsg('me', text); say(t('chat.thinking'));
   const typing = addMsg('twin', t('chat.thinking'), 'typing');
   turnAbort = new AbortController();
   let finished = false;
@@ -282,7 +293,7 @@ $('composer').addEventListener('submit', async (ev) => {
     });
     if (!finished) toast(t('chat.interrupted'), true);
   } catch (e) {
-    if (e.name === 'AbortError') addMsg('twin', t('chat.stopped'), 'hint');
+    if (e.name === 'AbortError') { addMsg('twin', t('chat.stopped'), 'hint'); say(t('chat.stopped')); }
     else if (!(e instanceof AuthError)) toast(e.message, true);
   }
   typing.remove(); turnAbort = null; loadHistoryList(); setBusy(false); $('input').focus(); refreshReviewCount();
@@ -324,6 +335,7 @@ async function searchHistory() {
     if (request !== searchRequest) return; // the words changed while this search was running
     $('history-found').replaceChildren(...(found.length ? found.map((c) => h('button', { class: 'glass card found', type: 'button', onclick: async () => { closeSearch(); await openConversation(c.id); $('input').focus(); } },
       h('strong', {}, c.title), h('div', { class: 'meta' }, new Date(c.at).toLocaleDateString(lang)), h('div', {}, c.snippet))) : [h('p', { class: 'lead' }, t('chat.search.none'))]));
+    say(found.length ? found.map((c) => c.title).join('\n') : t('chat.search.none'));
     $('history-found').hidden = false; $('log').hidden = true;
   } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
 }
@@ -351,7 +363,7 @@ async function loadCandidates() {
   if (!list.length) { box.append(h('p', { class: 'lead' }, t('review.empty'))); return; }
   for (const c of list) {
     const text = h('textarea', { rows: 2, 'aria-label': t('review.text.aria') }); text.value = c.text;
-    const card = h('div', { class: 'glass card' }, text,
+    const card = h('div', { class: 'glass card', tabindex: '-1' }, text,
       h('div', { class: 'meta' }, [c.sourceRef, c.excerpt && '“' + c.excerpt + '”'].filter(Boolean).join('  ·  ')),
       h('div', { class: 'row' },
         h('button', { class: 'btn primary small', onclick: () => review(c.id, true, text.value, card) }, t('review.accept')),
@@ -363,7 +375,8 @@ async function review(id, accept, text, card) {
   card.querySelectorAll('button').forEach((b) => { b.disabled = true; });
   try {
     await api(`/memory/candidates/${id}/${accept ? 'accept' : 'reject'}`, { method: 'POST', body: accept ? { text } : undefined });
-    card.remove(); toast(t(accept ? 'review.accepted' : 'review.discarded')); refreshReviewCount();
+    const next = card.nextElementSibling || card.previousElementSibling || $('reload-review');
+    card.remove(); keepFocus(next); toast(t(accept ? 'review.accepted' : 'review.discarded')); refreshReviewCount();
   } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); card.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
 }
 $('reload-review').addEventListener('click', loadCandidates);
@@ -424,7 +437,7 @@ function factCard(f) {
   const buttons = h('div', { class: 'row' });
   const act = async (fn, done) => {
     card.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    try { await fn(); toast(t(done)); loadFacts(true); } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); card.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+    try { await fn(); toast(t(done)); await loadFacts(true); keepFocus($('memory-count')); } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); card.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
   };
   if (f.forgotten) buttons.append(h('button', { class: 'btn ghost small', onclick: () => act(() => api(`/memory/facts/${f.id}/restore`, { method: 'POST' }), 'memory.restored') }, t('memory.restore')));
   else buttons.append(
@@ -629,7 +642,7 @@ async function loadSuggestions() {
     $('sugg-panel').hidden = !r.suggestions.length;
     const box = $('sugg-list'); box.replaceChildren();
     for (const s of r.suggestions) {
-      const text = h('input', { class: 'field grow', value: s.text, maxlength: 300 });
+      const text = h('input', { class: 'field grow', value: s.text, maxlength: 300, 'aria-label': t('review.text.aria') });
       const decide = async (accept) => {
         try {
           if (accept) { const v = await api(`/persona/suggestions/${s.id}/accept`, { method: 'POST', body: { text: text.value } }); toast(t('sugg.accepted', { version: v.version })); }
@@ -803,9 +816,9 @@ async function loadAutonomy() {
   const box = $('autonomy'); const digest = $('digest'); box.replaceChildren(); digest.replaceChildren();
   try {
     for (const tool of (await api('/autonomy')).filter((x) => x.canSet)) {
-      const check = h('input', { type: 'checkbox' }); check.checked = tool.ask;
+      const check = h('input', { type: 'checkbox', 'aria-label': tool.name + ': ' + t('auto.ask') }); check.checked = tool.ask;
       // Empty: ask every time. A number: ask only until that many were confirmed.
-      const first = h('input', { type: 'number', min: '1', max: '100', placeholder: t('auto.always'), title: t('auto.firstHint'), class: 'narrow' });
+      const first = h('input', { type: 'number', min: '1', max: '100', placeholder: t('auto.always'), title: t('auto.firstHint'), 'aria-label': tool.name + ': ' + t('auto.firstHint'), class: 'narrow' });
       first.value = tool.first ?? ''; first.disabled = !tool.ask;
       const save = async () => {
         try { await api('/autonomy/rules/' + encodeURIComponent(tool.name), { method: 'PUT', body: { ask: check.checked, first: check.checked && first.value ? Number(first.value) : null } }); first.disabled = !check.checked; }
@@ -813,7 +826,7 @@ async function loadAutonomy() {
       };
       check.addEventListener('change', save);
       first.addEventListener('change', async () => { try { await api('/autonomy/rules/' + encodeURIComponent(tool.name), { method: 'PUT', body: { ask: true, first: first.value ? Number(first.value) : null } }); } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); } });
-      box.append(h('label', { class: 'glass card row' }, h('div', { class: 'grow' }, h('strong', {}, tool.name)), h('span', { class: 'meta' }, t('auto.ask')), first, check));
+      box.append(h('div', { class: 'glass card row' }, h('div', { class: 'grow' }, h('strong', {}, tool.name)), h('span', { class: 'meta' }, t('auto.ask')), first, check));
     }
     const done = await api('/autonomy/digest?hours=24');
     for (const d of done) {

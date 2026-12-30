@@ -31,13 +31,13 @@
   <div id="app" class="shell" hidden>
     <nav class="rail glass" data-i18n-aria="nav.sections">
       <div class="brand"><img src="/icon.svg" alt="" width="34" height="34"><span class="wordmark small">TWIN</span></div>
-      <button class="nav active" data-view="chat"><span class="ico">◐</span><span data-i18n="nav.chat"></span></button>
-      <button class="nav" data-view="review"><span class="ico">◇</span><span data-i18n="nav.review"></span><b id="review-count" class="badge" hidden></b></button>
-      <button class="nav" data-view="memory"><span class="ico">❖</span><span data-i18n="nav.memory"></span></button>
-      <button class="nav" data-view="import"><span class="ico">⇣</span><span data-i18n="nav.import"></span></button>
-      <button class="nav" data-view="persona"><span class="ico">◎</span><span data-i18n="nav.persona"></span></button>
-      <button class="nav" data-view="activity"><span class="ico">≡</span><span data-i18n="nav.activity"></span></button>
-      <button class="nav" data-view="status"><span class="ico">⌁</span><span data-i18n="nav.status"></span></button>
+      <button class="nav active" data-view="chat"><span class="ico" aria-hidden="true">◐</span><span data-i18n="nav.chat"></span></button>
+      <button class="nav" data-view="review"><span class="ico" aria-hidden="true">◇</span><span data-i18n="nav.review"></span><b id="review-count" class="badge" hidden></b></button>
+      <button class="nav" data-view="memory"><span class="ico" aria-hidden="true">❖</span><span data-i18n="nav.memory"></span></button>
+      <button class="nav" data-view="import"><span class="ico" aria-hidden="true">⇣</span><span data-i18n="nav.import"></span></button>
+      <button class="nav" data-view="persona"><span class="ico" aria-hidden="true">◎</span><span data-i18n="nav.persona"></span></button>
+      <button class="nav" data-view="activity"><span class="ico" aria-hidden="true">≡</span><span data-i18n="nav.activity"></span></button>
+      <button class="nav" data-view="status"><span class="ico" aria-hidden="true">⌁</span><span data-i18n="nav.status"></span></button>
       <div class="rail-foot">
         <div class="status"><i id="dot" class="dot"></i><span id="status-text" class="mono">…</span></div>
         <select id="lang-app" class="field small-select lang-select" data-i18n-aria="lang.label"></select>
@@ -52,8 +52,8 @@
           <input id="history-q" type="search" class="field small-select" minlength="2" maxlength="200" data-i18n-placeholder="chat.search" data-i18n-aria="chat.search">
           <button id="delete-chat" class="btn ghost small" data-i18n="chat.delete" hidden></button>
           <button id="new-chat" class="btn ghost small" data-i18n="chat.new"></button></div></header>
-        <div id="history-found" class="stack" role="status" hidden></div>
-        <div id="log" class="log" aria-live="polite"></div>
+        <div id="history-found" class="stack" hidden></div>
+        <div id="log" class="log"></div>
         <form id="composer" class="composer glass">
           <textarea id="input" rows="1" data-i18n-placeholder="chat.input.ph" data-i18n-aria="chat.input.aria"></textarea>
           <button class="btn primary" type="submit" id="send" data-i18n="chat.send"></button>
@@ -76,7 +76,7 @@
           <button id="memory-export" class="btn ghost small" data-i18n="memory.export"></button>
         </div>
         <div id="memory-dups-box" class="stack" hidden></div>
-        <p id="memory-count" class="hint"></p>
+        <p id="memory-count" class="hint" tabindex="-1"></p>
         <div id="memory-list" class="stack"></div>
         <button id="memory-more" class="btn ghost" hidden data-i18n="memory.more"></button>
         <h3 class="sub" data-i18n="ep.title"></h3>
@@ -109,14 +109,14 @@
           <label class="label" for="imp-text" data-i18n="import.content"></label>
           <textarea id="imp-text" class="field mono tall" data-i18n-placeholder="import.content.ph"></textarea>
           <div class="row">
-            <input id="imp-file" type="file" accept=".txt,.md,.json,text/plain,application/json">
+            <input id="imp-file" type="file" data-i18n-aria="import.content" accept=".txt,.md,.json,text/plain,application/json">
             <button class="btn primary" type="submit" id="imp-go" data-i18n="import.go"></button>
           </div>
         </form>
         <form id="profiles-form" class="glass panel stack">
           <h3 data-i18n="profiles.title"></h3>
           <p class="hint" data-i18n="profiles.lead"></p>
-          <textarea id="prof-urls" class="field mono" rows="4" data-i18n-placeholder="profiles.ph"></textarea>
+          <textarea id="prof-urls" class="field mono" rows="4" data-i18n-aria="profiles.title" data-i18n-placeholder="profiles.ph"></textarea>
           <div class="row"><button class="btn primary" type="submit" id="prof-go" data-i18n="profiles.go"></button></div>
           <ul id="prof-results" class="hint"></ul>
         </form>
@@ -166,7 +166,7 @@
         <h3 class="sub" data-i18n="accounts.title"></h3>
         <p class="lead" data-i18n="accounts.lead"></p>
         <div id="accounts" class="stack"></div>
-        <div class="row"><input id="account-name" class="field grow" maxlength="32" data-i18n-placeholder="accounts.name.ph" autocomplete="off">
+        <div class="row"><input id="account-name" class="field grow" maxlength="32" data-i18n-placeholder="accounts.name.ph" data-i18n-aria="accounts.name.ph" autocomplete="off">
         <button id="account-google" class="btn small" type="button" data-i18n="accounts.google"></button></div>
         <h3 class="sub" data-i18n="rem.title"></h3>
         <p class="lead" data-i18n="rem.lead"></p>
@@ -191,7 +191,7 @@
         <p class="lead" data-i18n="persona.lead"></p>
         <div id="persona-sections" class="stack"></div>
         <div class="glass panel row wrap">
-          <input id="persona-note" class="field grow" data-i18n-placeholder="persona.note.ph" maxlength="200">
+          <input id="persona-note" class="field grow" data-i18n-placeholder="persona.note.ph" data-i18n-aria="persona.note.ph" maxlength="200">
           <button id="persona-save" class="btn primary" data-i18n="persona.save"></button>
           <button id="persona-export" class="btn ghost" data-i18n="persona.export"></button>
           <button id="persona-delete" class="btn danger" data-i18n="persona.delete"></button>
@@ -200,8 +200,8 @@
           <div class="section-title"><h3 data-i18n="style.title"></h3></div>
           <p class="hint" data-i18n="style.lead"></p>
           <div class="row wrap">
-            <input id="style-file" type="file" accept=".txt,.md,text/plain">
-            <input id="style-me" class="field" data-i18n-placeholder="style.me.ph" maxlength="60">
+            <input id="style-file" type="file" data-i18n-aria="style.title" accept=".txt,.md,text/plain">
+            <input id="style-me" class="field" data-i18n-placeholder="style.me.ph" data-i18n-aria="style.me.ph" maxlength="60">
             <button id="style-go" class="btn ghost" data-i18n="style.go"></button>
           </div>
         </div>
@@ -225,7 +225,8 @@
     </main>
   </div>
 
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <div id="said" class="sr" role="status"></div>
   <script src="/app.js" defer></script>
 </body>
 </html>
