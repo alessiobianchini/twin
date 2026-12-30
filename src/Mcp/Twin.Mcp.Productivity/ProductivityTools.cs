@@ -329,6 +329,64 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         return $"Task '{task.Title}' created in '{target.Name}' ({task.ListName}).";
     }
 
+    [McpServerTool(Name = "complete_task", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("Marks a task as done, or open again. Get its id and title from list_tasks first.")]
+    public async Task<string> CompleteTaskAsync(
+        [Description("Task id, as returned by list_tasks.")] string id,
+        [Description("Title, exactly as returned by list_tasks: the user sees it when asked to confirm.")] string title,
+        [Description("False to open a finished task again. Default: true.")] bool done = true,
+        [Description("Account. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var target = await ChangeTaskAsync(id, title, new TaskChange(Completed: done), account, cancellationToken);
+        return $"Task '{title}' in '{target.Name}' is now {(done ? "done" : "open again")}.";
+    }
+
+    [McpServerTool(Name = "update_task", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("Changes the title or the due date of a task. Get its id and title from list_tasks first.")]
+    public async Task<string> UpdateTaskAsync(
+        [Description("Task id, as returned by list_tasks.")] string id,
+        [Description("Current title, exactly as returned by list_tasks: the user sees it when asked to confirm.")] string title,
+        [Description("New title. Default: unchanged.")] string? newTitle = null,
+        [Description("New due date, yyyy-MM-dd. Default: unchanged.")] string? dueDate = null,
+        [Description("Account. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var change = new TaskChange(string.IsNullOrWhiteSpace(newTitle) ? null : newTitle.Trim(), dueDate is null ? null : ParseDate(dueDate, nameof(dueDate)));
+        if (change is { Title: null, Due: null })
+        {
+            throw new McpException("Give a new title or a new due date.");
+        }
+
+        var target = await ChangeTaskAsync(id, title, change, account, cancellationToken);
+        return $"Task '{title}' changed in '{target.Name}'.";
+    }
+
+    private async Task<AccountInfo> ChangeTaskAsync(string id, string title, TaskChange change, string? account, CancellationToken cancellationToken)
+    {
+        if (id.Split('/') is not [{ Length: > 0 }, { Length: > 0 }])
+        {
+            throw new McpException("This is not a task id: call list_tasks and use the id it returns.");
+        }
+
+        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
+        var provider = await registry.GetProviderAsync(target, cancellationToken);
+        var current = await CallAsync(target, () => provider.GetTaskAsync(id, cancellationToken));
+
+        // The user confirmed by reading the title, so it must belong to the task that changes.
+        if (!string.Equals(current.Title.Trim(), title.Trim(), StringComparison.Ordinal))
+        {
+            throw new McpException("The task with this id has another title, so nothing was changed. Call list_tasks again and use the id and title it returns.");
+        }
+
+        await CallAsync(target, async () =>
+        {
+            await provider.UpdateTaskAsync(id, change, cancellationToken);
+            return true;
+        });
+        return target;
+    }
+
     private async Task<List<(AccountInfo Account, IReadOnlyList<T> Items)>> ForEachAccountAsync<T>(
         string? account,
         Func<IProductivityProvider, CancellationToken, Task<IReadOnlyList<T>>> query,
