@@ -123,6 +123,7 @@ public sealed class BotText
         ActionTitles = new Dictionary<string, string>
         {
             ["send_email"] = "Send this email?",
+            ["create_draft"] = "Save this draft?",
             ["create_event"] = "Create this event?",
             ["move_event"] = "Move this event?",
             ["create_task"] = "Create this task?",
@@ -187,6 +188,7 @@ public sealed class BotText
         ActionTitles = new Dictionary<string, string>
         {
             ["send_email"] = "Inviare questa email?",
+            ["create_draft"] = "Salvare questa bozza?",
             ["create_event"] = "Creare questo evento?",
             ["move_event"] = "Spostare questo evento?",
             ["create_task"] = "Creare questa attività?",
@@ -251,6 +253,7 @@ public sealed class BotText
         ActionTitles = new Dictionary<string, string>
         {
             ["send_email"] = "¿Enviar este correo?",
+            ["create_draft"] = "¿Guardar este borrador?",
             ["create_event"] = "¿Crear este evento?",
             ["move_event"] = "¿Mover este evento?",
             ["create_task"] = "¿Crear esta tarea?",
@@ -315,6 +318,7 @@ public sealed class BotText
         ActionTitles = new Dictionary<string, string>
         {
             ["send_email"] = "Envoyer cet e-mail ?",
+            ["create_draft"] = "Enregistrer ce brouillon ?",
             ["create_event"] = "Créer cet événement ?",
             ["move_event"] = "Déplacer cet événement ?",
             ["create_task"] = "Créer cette tâche ?",
@@ -379,6 +383,7 @@ public sealed class BotText
         ActionTitles = new Dictionary<string, string>
         {
             ["send_email"] = "Diese E-Mail senden?",
+            ["create_draft"] = "Diesen Entwurf speichern?",
             ["create_event"] = "Diesen Termin erstellen?",
             ["move_event"] = "Diesen Termin verschieben?",
             ["create_task"] = "Diese Aufgabe erstellen?",

@@ -205,6 +205,7 @@
   "action.title.restore_memory": "Restaurer ce souvenir ?",
   "action.title.remember": "Retenir ceci ?",
   "action.title.send_email": "Envoyer cet e-mail ?",
+  "action.title.create_draft": "Enregistrer ce brouillon ?",
   "action.title.create_event": "Créer cet événement ?",
   "action.title.move_event": "Déplacer cet événement ?",
   "action.title.create_task": "Créer cette tâche ?",

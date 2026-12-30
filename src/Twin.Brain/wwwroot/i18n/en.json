@@ -205,6 +205,7 @@
   "action.title.restore_memory": "Restore this memory?",
   "action.title.remember": "Remember this?",
   "action.title.send_email": "Send this email?",
+  "action.title.create_draft": "Save this draft?",
   "action.title.create_event": "Create this event?",
   "action.title.move_event": "Move this event?",
   "action.title.create_task": "Create this task?",
