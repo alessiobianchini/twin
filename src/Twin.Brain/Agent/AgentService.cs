@@ -153,13 +153,13 @@ public sealed class AgentService(
         var personaText = await LoadPersonaTextAsync(cancellationToken);
         var history = await db.Messages
             .AsNoTracking()
-            .Where(m => m.ConversationId == conversationId)
+            .Where(m => m.ConversationId == conversationId && m.Sequence >= conversation.SummarisedUpTo)
             .OrderBy(m => m.Sequence)
-            .Select(m => new { m.Role, m.ContentJson })
+            .Select(m => new StoredMessage(m.Sequence, m.Role, m.ContentJson))
             .ToListAsync(cancellationToken);
 
-        List<BetaMessageParam> messages = [.. history.Select(m => ToMessageParam(m.Role, m.ContentJson))];
-        var sequence = history.Count;
+        List<BetaMessageParam> messages = [.. EarlierMessages.ForClaude(history, conversation.EarlierSummary, conversation.SummarisedUpTo > 0).Select(m => ToMessageParam(m.Role, m.ContentJson))];
+        var sequence = history.Count == 0 ? 0 : history[^1].Sequence + 1;
 
         // Recalled facts go in the user message, not the system prompt, so the cached prefix stays the same. The
         // message is stored as sent: replaying the same history keeps the prompt cache valid.
@@ -223,7 +223,7 @@ public sealed class AgentService(
             {
                 // Not for refusals (those are a successful response above): only when Claude cannot be reached or errors.
                 logger.LogWarning(ex, "Claude is unavailable: answering with the local model, without tools");
-                reply = await ReplyWithLocalModelAsync(localFallback, conversationId, sequence, cancellationToken);
+                reply = await ReplyWithLocalModelAsync(localFallback, conversation, sequence, cancellationToken);
                 break;
             }
 
@@ -329,11 +329,12 @@ public sealed class AgentService(
     {
         var stored = await db.Messages
             .AsNoTracking()
-            .Where(m => m.ConversationId == conversationId)
+            .Where(m => m.ConversationId == conversationId && m.Sequence >= conversation.SummarisedUpTo)
             .OrderBy(m => m.Sequence)
             .Select(m => new { m.Role, m.ContentJson })
             .ToListAsync(cancellationToken);
-        var history = LocalToolHistory.FromStored(stored.Select(m => (m.Role, m.ContentJson)), localFallback!.MaxHistoryMessages);
+        var history = EarlierMessages.WithSummary(
+            LocalToolHistory.FromStored(stored.Select(m => (m.Role, m.ContentJson)), localFallback!.MaxHistoryMessages), conversation.EarlierSummary);
         var system = personaText is null ? SystemPrompt : SystemPrompt + "\n\n" + personaText;
 
         var budget = TimeSpan.FromSeconds(localFallback.TurnTimeoutSeconds);
@@ -408,19 +409,20 @@ public sealed class AgentService(
     /// Answers from the stored conversation with the local model and stores the reply, so the next turn (back on Claude)
     /// sees it. The conversation never leaves the machine through this path.
     /// </summary>
-    private async Task<string> ReplyWithLocalModelAsync(LocalChatFallback fallback, Guid conversationId, int sequence, CancellationToken cancellationToken)
+    private async Task<string> ReplyWithLocalModelAsync(LocalChatFallback fallback, Conversation conversation, int sequence, CancellationToken cancellationToken)
     {
         var stored = await db.Messages
             .AsNoTracking()
-            .Where(m => m.ConversationId == conversationId)
+            .Where(m => m.ConversationId == conversation.Id && m.Sequence >= conversation.SummarisedUpTo)
             .OrderBy(m => m.Sequence)
             .Select(m => new { m.Role, m.ContentJson })
             .ToListAsync(cancellationToken);
 
-        var history = LocalChatHistory.FromStored(stored.Select(m => (m.Role, m.ContentJson)), fallback.MaxHistoryMessages);
+        var history = EarlierMessages.WithSummary(
+            LocalChatHistory.FromStored(stored.Select(m => (m.Role, m.ContentJson)), fallback.MaxHistoryMessages), conversation.EarlierSummary);
         var text = await fallback.ReplyAsync(history, cancellationToken);
 
-        AddMessage(conversationId, sequence, "assistant", JsonSerializer.Serialize(new[] { new { type = "text", text } }));
+        AddMessage(conversation.Id, sequence, "assistant", JsonSerializer.Serialize(new[] { new { type = "text", text } }));
         await db.SaveChangesAsync(cancellationToken);
         return text;
     }

@@ -185,7 +185,7 @@ With Ollama, pull the model once after the container is up (the model lives in t
 podman exec <ollama container name> ollama pull qwen2.5:7b
 ```
 
-Without the AppHost, set `Twin:LocalModel:{Provider, Endpoint, Model, ApiKey, MaxHistoryMessages, DisableThinking, TurnTimeoutSeconds}` (Provider `None`, `Ollama` or `OpenAICompatible`; the endpoint ends with `/v1`; the key as a secret). The `Onnx` provider exists only in the AppHost: it starts the chat in Twin.Inference and points the Brain to it as an `OpenAICompatible` endpoint.
+Without the AppHost, set `Twin:LocalModel:{Provider, Endpoint, Model, ApiKey, MaxHistoryMessages, DisableThinking, TurnTimeoutSeconds}` (Provider `None`, `Ollama` or `OpenAICompatible`; the endpoint ends with `/v1`; the key as a secret). In a long conversation the local model writes notes on the older messages, between one turn and the next; the chat model then gets those notes and the recent messages. With the local model this starts when more than 60% of `MaxHistoryMessages` have piled up, with Claude at about 120,000 characters. With Claude and no local model nothing is summarised and the whole conversation is sent. The `Onnx` provider exists only in the AppHost: it starts the chat in Twin.Inference and points the Brain to it as an `OpenAICompatible` endpoint.
 
 ## Memory
 
