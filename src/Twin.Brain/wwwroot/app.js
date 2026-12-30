@@ -690,19 +690,21 @@ async function loadAccounts() {
   if (!r.available) { box.append(h('p', { class: 'lead' }, t('accounts.unavailable'))); return; }
   for (const a of r.accounts) {
     box.append(h('div', { class: 'glass card row' }, h('div', { class: 'grow' }, h('strong', {}, a.name),
-      h('div', { class: 'meta' }, `${a.provider} · ${a.username || ''}`))));
+      h('div', { class: 'meta' }, `${a.provider} · ${a.username || ''}${a.signInExpired ? ' · ' + t('accounts.expired') : ''}`)),
+      a.signInExpired ? h('button', { class: 'btn primary small', onclick: (ev) => linkGoogle(ev.currentTarget, a.name) }, t('accounts.relink')) : ''));
   }
   if (!r.accounts.length) box.append(h('p', { class: 'lead' }, t('accounts.none')));
 }
-$('account-google').addEventListener('click', async () => {
-  const button = $('account-google'); button.disabled = true;
+async function linkGoogle(button, name) {
+  button.disabled = true;
   try {
-    const r = await api('/accounts/google/link', { method: 'POST', body: { name: $('account-name').value } });
+    const r = await api('/accounts/google/link', { method: 'POST', body: { name } });
     window.open(r.url, '_blank', 'noopener');
     toast(t('accounts.opened'));
   } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
   finally { button.disabled = false; }
-});
+}
+$('account-google').addEventListener('click', () => linkGoogle($('account-google'), $('account-name').value));
 window.addEventListener('focus', () => { if (!$('view-status').hidden) loadAccounts(); });
 /* Upcoming reminders, each with a way to cancel it (a repeating one stops for good). */
 async function loadReminders() {

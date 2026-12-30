@@ -153,6 +153,30 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
     }, ignoreConsole: text => text.Contains("422")); // the browser logs the refused request itself
 
     [E2EFact]
+    public Task An_expired_google_account_is_linked_again_with_its_own_name() => RunAsync("accounts-expired", async page =>
+    {
+        await SignInAsync(page);
+        await page.RouteAsync("**/api/accounts", route => route.FulfillAsync(new RouteFulfillOptions
+        {
+            ContentType = "application/json",
+            Body = """{"available":true,"accounts":[{"name":"casa","provider":"google","username":"luca@example.com","signInExpired":true},{"name":"other","provider":"google","username":"anna@example.com","signInExpired":false}]}""",
+        }));
+        string? sent = null;
+        await page.RouteAsync("**/api/accounts/google/link", route =>
+        {
+            sent = route.Request.PostData;
+            return route.FulfillAsync(new RouteFulfillOptions { ContentType = "application/json", Body = """{"name":"casa","url":"about:blank"}""" });
+        });
+
+        await page.Locator("button.nav[data-view=status]").ClickAsync();
+        await Assertions.Expect(page.Locator("#accounts")).ToContainTextAsync("sign-in expired");
+        await page.Locator("#accounts button").ClickAsync(); // only the expired one has a button
+
+        await Assertions.Expect(page.Locator("#toast")).ToContainTextAsync("new tab");
+        Assert.Equal("""{"name":"casa"}""", sent);
+    });
+
+    [E2EFact]
     public Task Linking_a_google_account_says_so_when_the_accounts_server_is_down() => RunAsync("accounts", async page =>
     {
         await SignInAsync(page);

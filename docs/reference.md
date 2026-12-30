@@ -103,7 +103,7 @@ Google does not allow Gmail or Calendar scopes in the device code flow, so the s
 
 1. In the Google Cloud console, in a project of yours:
    - enable the **Gmail API**, **Google Calendar API** and **Google Tasks API** (not the similar entries with "MCP" in the name);
-   - configure the OAuth consent screen (External, your own address as a test user; in "Testing" status, Google expires refresh tokens after 7 days, so publish the app for lasting access; to renew an expired sign-in, link the account again with the same name and address);
+   - configure the OAuth consent screen (External, your own address as a test user; in "Testing" status, Google expires refresh tokens after 7 days, so publish the app for lasting access; when a sign-in expires, Status and the Telegram bot say so, and **Link again** next to the account renews it with the same address);
    - create an OAuth client of type **Desktop app** (it accepts any `http://localhost` redirect).
 2. Set the client:
 

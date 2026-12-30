@@ -22,6 +22,8 @@
   "accounts.title": "Linked accounts",
   "accounts.lead": "Mail, calendar and tasks of the accounts linked here are available to Twin. Google opens in a new tab: sign in there and come back.",
   "accounts.none": "No account linked yet.",
+  "accounts.expired": "sign-in expired",
+  "accounts.relink": "Link again",
   "accounts.name.ph": "Account name (e.g. gmail)",
   "accounts.google": "Link a Google account",
   "accounts.opened": "The Google sign-in is open in a new tab. When you are done, come back here: the list refreshes by itself.",

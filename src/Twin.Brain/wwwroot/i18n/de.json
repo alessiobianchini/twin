@@ -22,6 +22,8 @@
   "accounts.title": "Verknüpfte Konten",
   "accounts.lead": "Twin kann Mail, Kalender und Aufgaben der hier verknüpften Konten nutzen. Google öffnet sich in einem neuen Tab: dort anmelden und zurückkehren.",
   "accounts.none": "Noch kein Konto verknüpft.",
+  "accounts.expired": "Anmeldung abgelaufen",
+  "accounts.relink": "Erneut verknüpfen",
   "accounts.name.ph": "Kontoname (z. B. gmail)",
   "accounts.google": "Google-Konto verknüpfen",
   "accounts.opened": "Die Google-Anmeldung ist in einem neuen Tab geöffnet. Danach hierher zurückkehren: die Liste aktualisiert sich von selbst.",

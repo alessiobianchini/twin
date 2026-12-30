@@ -14,10 +14,12 @@ public static class ProviderErrors
     public static string? Explain(string account, Exception exception) => exception switch
     {
         TokenResponseException { Error.Error: "invalid_grant" } =>
-            $"The Google sign-in of '{account}' expired or was revoked. {LinkAgain(account)}",
+            SignInExpired(account),
         GoogleApiException google => ExplainGoogle(account, google),
         _ => null,
     };
+
+    public static string SignInExpired(string account) => $"The Google sign-in of '{account}' expired or was revoked. {LinkAgain(account)}";
 
     private static string? ExplainGoogle(string account, GoogleApiException exception)
     {

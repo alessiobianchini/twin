@@ -8,7 +8,7 @@ public sealed record LinkGoogleRequest(string? Name);
 /// <summary>The UI side of linking accounts: the same tools the chat uses, behind a button.</summary>
 public static class AccountEndpoints
 {
-    private const string ListTool = "list_accounts";
+    public const string ListTool = "list_accounts";
     private const string ConnectGoogleTool = "connect_google_account";
 
     public static void Map(RouteGroupBuilder api)

@@ -28,6 +28,22 @@ public sealed class AccountLinksTests
     public void Anything_that_is_not_an_https_google_sign_in_link_is_refused(string text) =>
         Assert.Null(AccountLinks.ExtractGoogleSignIn(text));
 
+    [Fact]
+    public void An_expired_sign_in_is_a_problem_that_names_the_account_and_what_to_do()
+    {
+        var problem = AccountLinks.ExpiredProblem("""[{"name":"casa","provider":"google","signInExpired":true},{"name":"work","provider":"microsoft","signInExpired":false}]""");
+
+        Assert.Contains("'casa'", problem);
+        Assert.Contains("link it again", problem);
+        Assert.DoesNotContain("work", problem);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""[{"name":"casa","provider":"google","signInExpired":false}]""")]
+    [InlineData("""[{"name":"casa","provider":"google"}]""")] // an accounts server of an earlier version
+    public void Working_accounts_are_no_problem(string json) => Assert.Null(AccountLinks.ExpiredProblem(json));
+
     [Theory]
     [InlineData(null, "google")]
     [InlineData("  ", "google")]

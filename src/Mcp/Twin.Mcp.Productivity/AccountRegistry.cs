@@ -7,11 +7,16 @@ namespace Twin.Mcp.Productivity;
 
 public sealed class AccountRegistry(ProductivityDbContext db, MicrosoftAccounts microsoft, GoogleAccounts google) : IAccountRegistry
 {
+    /// <summary>
+    /// The Google library removes the saved token when Google refuses to renew it, so a Google account without a token is one whose
+    /// sign-in expired or was revoked.
+    /// </summary>
     public async Task<IReadOnlyList<AccountInfo>> ListAsync(CancellationToken cancellationToken) =>
         await db.Accounts
             .AsNoTracking()
             .OrderBy(a => a.CreatedAt)
-            .Select(a => new AccountInfo(a.Name, a.Provider, a.Username))
+            .Select(a => new AccountInfo(a.Name, a.Provider, a.Username,
+                a.Provider == GoogleAccounts.ProviderName && !db.TokenCaches.Any(t => t.Key == DbGoogleDataStore.KeyPrefix + a.Name)))
             .ToListAsync(cancellationToken);
 
     public async Task<IProductivityProvider> GetProviderAsync(AccountInfo account, CancellationToken cancellationToken)

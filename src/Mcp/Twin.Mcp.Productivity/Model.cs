@@ -2,7 +2,8 @@ namespace Twin.Mcp.Productivity;
 
 /// <param name="Name">Name chosen by the user, e.g. "personale", "lavoro".</param>
 /// <param name="Provider">"microsoft" (M1), "google" (next slice).</param>
-public sealed record AccountInfo(string Name, string Provider, string Username);
+/// <param name="SignInExpired">Google refused to renew the sign-in: the user must link the account again.</param>
+public sealed record AccountInfo(string Name, string Provider, string Username, bool SignInExpired = false);
 
 public sealed record CalendarEvent(string Id, string Subject, DateTimeOffset Start, DateTimeOffset End, bool IsAllDay, string? Location);
 

@@ -22,6 +22,8 @@
   "accounts.title": "Cuentas vinculadas",
   "accounts.lead": "Twin puede usar el correo, el calendario y las tareas de las cuentas vinculadas aquí. Google se abre en una pestaña nueva: inicia sesión allí y vuelve.",
   "accounts.none": "Aún no hay cuentas vinculadas.",
+  "accounts.expired": "acceso caducado",
+  "accounts.relink": "Vincular de nuevo",
   "accounts.name.ph": "Nombre de la cuenta (p. ej. gmail)",
   "accounts.google": "Vincular una cuenta de Google",
   "accounts.opened": "El inicio de sesión de Google está abierto en otra pestaña. Cuando termines, vuelve aquí: la lista se actualiza sola.",
