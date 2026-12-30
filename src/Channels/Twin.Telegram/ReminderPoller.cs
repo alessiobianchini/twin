@@ -36,7 +36,7 @@ public sealed class ReminderPoller(
                     reminder => telegram.SendToAllowedChatsAsync(ReminderMessage.Format(reminder, zone), stoppingToken, ReminderMessage.SnoozeButtons(reminder)),
                     ids => brain.ReleaseRemindersAsync("telegram", ids, stoppingToken));
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Checking reminders failed; trying again shortly");
             }

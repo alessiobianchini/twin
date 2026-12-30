@@ -42,7 +42,7 @@ public sealed class PostgresTheoryAttribute : TheoryAttribute
 /// <summary>A throwaway database on the test server, migrated like production.</summary>
 public sealed class TestDatabase : IAsyncDisposable
 {
-    private readonly string _admin = Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable)!;
+    private readonly string _admin = Microsoft.Extensions.Hosting.PostgresConnection.WithoutKerberos(Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable))!;
     private readonly string _name = "twin_test_" + Guid.NewGuid().ToString("N");
 
     public string Name => _name;

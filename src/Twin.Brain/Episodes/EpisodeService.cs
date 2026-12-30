@@ -23,7 +23,7 @@ public sealed class EpisodeService(IServiceScopeFactory scopes, LocalChatFallbac
             {
                 await RunOnceAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Episode summaries failed this time: they are tried again later");
             }

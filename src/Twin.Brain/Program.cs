@@ -20,7 +20,8 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 
 
 builder.AddServiceDefaults();
 builder.Logging.AddSimpleConsole(console => console.IncludeScopes = true);
-builder.AddNpgsqlDbContext<TwinDbContext>("twindb", configureDbContextOptions: options => options.UseNpgsql(npgsql => npgsql.UseVector()));
+builder.AddNpgsqlDbContext<TwinDbContext>("twindb", settings => settings.ConnectionString = PostgresConnection.WithoutKerberos(settings.ConnectionString),
+    configureDbContextOptions: options => options.UseNpgsql(npgsql => npgsql.UseVector()));
 
 builder.Services.AddOptions<TwinOptions>()
     .Bind(builder.Configuration.GetSection(TwinOptions.Section))

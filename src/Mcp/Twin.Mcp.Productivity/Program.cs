@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-builder.AddNpgsqlDbContext<ProductivityDbContext>("productivitydb");
+builder.AddNpgsqlDbContext<ProductivityDbContext>("productivitydb", settings => settings.ConnectionString = PostgresConnection.WithoutKerberos(settings.ConnectionString));
 
 builder.Services.AddOptions<ProductivityOptions>()
     .Bind(builder.Configuration.GetSection(ProductivityOptions.Section))

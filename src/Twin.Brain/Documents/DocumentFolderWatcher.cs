@@ -49,7 +49,7 @@ public sealed class DocumentFolderWatcher(IServiceScopeFactory scopes, IOptions<
                     logger.LogInformation("Watched folder: {Added} document(s) added, {Updated} updated", result.Added, result.Updated);
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Reading the watched folder failed; trying again shortly");
             }
