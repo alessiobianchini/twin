@@ -279,7 +279,7 @@ Mail text is not stored or logged: the log and the audit hold counts and job ids
 
 API: `POST /api/memory/import-mail` with `{ "account": "gmail", "from": "2026-01-01", "to": "2026-03-31", "max": 100 }` answers 202 with `{ jobId, found, used, skipped }`; follow it with `GET /api/memory/import-jobs/{id}`. Wrong fields are a validation problem (400), no local model is 409, an unknown account is 409 with the reason, an unreachable accounts server is 503, a mailbox that takes too long is 504, and a range with no usable mail is 422 and creates no job.
 
-**Status:** tested with fakes (the quote stripping, the Gmail and Graph requests over a fake HTTP server, the endpoint with a fake tool). It has not been tried against a real mailbox yet.
+**Status:** worked in a first real use with Gmail. Microsoft is tested with fakes only (the requests over a fake HTTP server).
 
 ## Import from public profile links
 

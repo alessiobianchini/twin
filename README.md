@@ -93,7 +93,7 @@ One Brain owns the conversation, the memory and the rules. Channels and tools ar
 Twin is **pre-1.0**: it works and is well tested, but expect changes. Know these limits before you rely on it:
 
 - One user per instance. No SSO, no multi-tenant mode, no compliance certification.
-- Telegram and Google (mail, calendar, tasks) have had a first successful use with a real bot and a real account; the long-running cases are still open. Microsoft is covered by automated tests only.
+- Every Google tool (mail, calendar, tasks, sent-mail import) has been run with a real account. Telegram has had a first successful use with a real bot; its full list is still open. Microsoft is covered by automated tests only.
 - Facts, documents and conversations are stored unencrypted in Postgres: encrypt the disk and the backups.
 - Voice and home automation are planned, not built.
 

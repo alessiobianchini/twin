@@ -44,7 +44,7 @@ between tools and still do the follow-up work by hand. Twin keeps a durable, rev
 - Designed for **one user per instance**. There is no multi-tenant mode, no SSO and no role model yet.
 - No third-party security audit and no compliance certification (SOC 2, ISO 27001) exist. See the [enterprise guide](enterprise.md) for what is
   and is not covered.
-- Several integrations (Microsoft accounts, long-running use of Telegram and Google, the browser UI) are covered by automated tests but have not all been exercised end to end with
+- Several integrations (Microsoft accounts, long-running use of Telegram, the browser UI) are covered by automated tests but have not all been exercised end to end with
   production credentials. The roadmap marks each of them.
 - Local models answer more slowly and less accurately than the largest cloud models; the product is built to fall back to them, not to hide the difference.
 

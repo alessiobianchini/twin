@@ -186,4 +186,4 @@ Before relying on Twin for real data:
 - One Brain instance, one user.
 - Wrong keys are throttled per address (see above), but the keys and the network boundary are still the protection: do not expose the API on plain HTTP.
 - Local models are CPU-bound on most machines (a 3B model answers at a few tokens per second).
-- Not tested end to end with a Claude API key, a Microsoft account or a real ONNX model. Telegram and Google have had a first real use only.
+- Not tested end to end with a Claude API key, a Microsoft account or a real ONNX model. Every Google tool has been run with a real account; Telegram has had a first real use only.

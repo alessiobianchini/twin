@@ -15,7 +15,8 @@ Where Twin is and what comes next. Work is tracked as [issues](https://github.co
 
 - **Core:** agent loop on Claude or a local model, tool policy with confirmations, audit log, streaming replies (local model and Claude; Claude is tested against a stub, not a real key), status and health alerts.
 - **Memory:** facts with provenance, expiry and history; review queue; duplicates; past conversations; documents (Markdown, text, Word, PDF).
-- **Import:** pasted text, chat exports (Claude, ChatGPT, Telegram, WhatsApp), public profile pages, sent mail (Gmail and Microsoft, scope and caps; tested with fakes only).
+- **Import:** pasted text, chat exports (Claude, ChatGPT, Telegram, WhatsApp), public profile pages, sent mail (Gmail and Microsoft, scope and caps; Microsoft tested with fakes only).
+- **Google:** calendar (read, create and move events), mail (list, search, read, draft, send) and tasks, each run with a real account ([#3](https://github.com/alessiobianchini/twin/issues/3)).
 - **Persona:** versioned profile, interview, style learned from a chat, corrections, Twin test.
 - **Autonomy:** per-tool rules, daily digest, undo.
 - **Channels:** installable desktop web app in five languages, Telegram bot, command line.
@@ -26,12 +27,11 @@ Where Twin is and what comes next. Work is tracked as [issues](https://github.co
 These parts are built and covered by automated tests, but not yet fully proven with real accounts and devices:
 
 - Microsoft 365 (mail, calendar, tasks), end to end
-- Google: linking an account and using mail, calendar and tasks worked in a first real use; it still works after a restart; creating and moving events, and renewing an expired sign-in, are still to be checked ([#3](https://github.com/alessiobianchini/twin/issues/3))
 - The Telegram bot: it worked in a first real use; the full list, health alerts included, is in [#4](https://github.com/alessiobianchini/twin/issues/4)
 - Remote access over Tailscale, following the [deploy guide](deploy.md#remote-access-with-tailscale)
 - Installing the desktop app as a PWA in Chrome and Edge
 - Importing a profile page built with JavaScript, with the optional browser image
-- Importing sent mail from a real Gmail and a real Microsoft mailbox
+- Importing sent mail from a real Microsoft mailbox
 
 **1.0 means** these are done and a second person has installed Twin from the docs alone.
 
