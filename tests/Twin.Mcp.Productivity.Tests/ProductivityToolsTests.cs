@@ -109,6 +109,18 @@ public class ProductivityToolsTests
         Assert.Contains("Google Calendar API is not enabled", error.Message);
     }
 
+    [Fact]
+    public async Task A_fault_of_twin_is_told_as_such_and_a_cancel_is_passed_on()
+    {
+        var broken = new FakeProvider { Failure = new FormatException("x") };
+        var cancelled = new FakeProvider { Failure = new OperationCanceledException() };
+
+        var error = await Assert.ThrowsAsync<McpException>(() => Tools(new FakeRegistry((Personal, broken))).ListEventsAsync());
+
+        Assert.Contains("a fault in Twin", error.Message);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => Tools(new FakeRegistry((Personal, cancelled))).ListEventsAsync());
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(32)]

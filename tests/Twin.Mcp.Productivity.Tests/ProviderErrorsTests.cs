@@ -49,6 +49,22 @@ public class ProviderErrorsTests
     }
 
     [Fact]
+    public void An_unexpected_failure_says_whose_fault_it_is()
+    {
+        var refused = ProviderErrors.Unexpected("casa", Google("calendar", HttpStatusCode.NotFound));
+        var microsoft = ProviderErrors.Unexpected("casa", new global::Microsoft.Kiota.Abstractions.ApiException("text from the provider") { ResponseStatusCode = 403 });
+        var network = ProviderErrors.Unexpected("casa", new HttpRequestException("No such host"));
+        var ours = ProviderErrors.Unexpected("casa", new FormatException("Input string was not in a correct format."));
+
+        Assert.Contains("refused the request (HTTP 404)", refused);
+        Assert.Contains("refused the request (HTTP 403)", microsoft);
+        Assert.Contains("could not reach", network);
+        Assert.Contains("a fault in Twin", ours);
+        Assert.All([refused, microsoft, network, ours], text => Assert.Contains("'casa'", text));
+        Assert.DoesNotContain("text from the provider", refused + microsoft);
+    }
+
+    [Fact]
     public void An_unknown_failure_is_not_explained()
     {
         Assert.Null(ProviderErrors.Explain("casa", new InvalidOperationException("x")));
