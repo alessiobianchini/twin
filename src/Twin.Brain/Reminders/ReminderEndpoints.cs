@@ -17,10 +17,16 @@ public static class ReminderEndpoints
 
         reminders.MapGet("/", async (ReminderStore store, CancellationToken ct) => Results.Ok(await store.UpcomingAsync(ct)));
 
-        reminders.MapPost("/claim", async (ClaimBody body, ReminderStore store, CancellationToken ct) =>
-            body.Channel is { } channel && Channels.Contains(channel)
-                ? Results.Ok(await store.ClaimDueAsync(channel, ct))
-                : Results.ValidationProblem(new Dictionary<string, string[]> { ["channel"] = [$"Use one of: {string.Join(", ", Channels)}."] }));
+        reminders.MapPost("/claim", async (ClaimBody body, ReminderStore store, ChannelPresence presence, CancellationToken ct) =>
+        {
+            if (body.Channel is not { } channel || !Channels.Contains(channel))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["channel"] = [$"Use one of: {string.Join(", ", Channels)}."] });
+            }
+
+            presence.Seen(channel);
+            return Results.Ok(await store.ClaimDueAsync(channel, ct));
+        });
 
         // The channel could not show what it claimed (Telegram was down): hand it back so the next claim returns it.
         reminders.MapPost("/release", async (ReleaseBody body, ReminderStore store, CancellationToken ct) =>

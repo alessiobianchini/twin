@@ -148,7 +148,7 @@ The local-model service uses `INFERENCE_API_KEY` when set. Rotating `TOKEN_ENCRY
 
 ## Logs
 
-`docker compose logs -f brain`. Without compose, the native Brain and bot write to `.twin/brain.log` and `.twin/telegram.log`; the log of the run before is kept as `*.previous.log`.
+`docker compose logs -f brain`. Without compose, the native Brain and bot write to `.twin/brain.log` and `.twin/telegram.log`; the log of the run before is kept as `*.previous.log`. If one of them ends, `scripts/keep.ps1` starts it again and notes it in `.twin/*.restarts.log`.
 
 Routine database commands and HTTP calls are not logged; failures are. To see them while you look for a problem, set `Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command` or `Logging__LogLevel__System.Net.Http.HttpClient` to `Information` in the environment of the service. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces and metrics to a collector.
 
