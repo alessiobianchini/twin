@@ -124,6 +124,8 @@ public sealed class BotText
         {
             ["send_email"] = "Send this email?",
             ["create_draft"] = "Save this draft?",
+            ["reply_email"] = "Send this reply?",
+            ["draft_reply"] = "Save this reply as a draft?",
             ["create_event"] = "Create this event?",
             ["move_event"] = "Move this event?",
             ["create_task"] = "Create this task?",
@@ -191,6 +193,8 @@ public sealed class BotText
         {
             ["send_email"] = "Inviare questa email?",
             ["create_draft"] = "Salvare questa bozza?",
+            ["reply_email"] = "Inviare questa risposta?",
+            ["draft_reply"] = "Salvare questa risposta come bozza?",
             ["create_event"] = "Creare questo evento?",
             ["move_event"] = "Spostare questo evento?",
             ["create_task"] = "Creare questa attività?",
@@ -258,6 +262,8 @@ public sealed class BotText
         {
             ["send_email"] = "¿Enviar este correo?",
             ["create_draft"] = "¿Guardar este borrador?",
+            ["reply_email"] = "¿Enviar esta respuesta?",
+            ["draft_reply"] = "¿Guardar esta respuesta como borrador?",
             ["create_event"] = "¿Crear este evento?",
             ["move_event"] = "¿Mover este evento?",
             ["create_task"] = "¿Crear esta tarea?",
@@ -325,6 +331,8 @@ public sealed class BotText
         {
             ["send_email"] = "Envoyer cet e-mail ?",
             ["create_draft"] = "Enregistrer ce brouillon ?",
+            ["reply_email"] = "Envoyer cette réponse ?",
+            ["draft_reply"] = "Enregistrer cette réponse comme brouillon ?",
             ["create_event"] = "Créer cet événement ?",
             ["move_event"] = "Déplacer cet événement ?",
             ["create_task"] = "Créer cette tâche ?",
@@ -392,6 +400,8 @@ public sealed class BotText
         {
             ["send_email"] = "Diese E-Mail senden?",
             ["create_draft"] = "Diesen Entwurf speichern?",
+            ["reply_email"] = "Diese Antwort senden?",
+            ["draft_reply"] = "Diese Antwort als Entwurf speichern?",
             ["create_event"] = "Diesen Termin erstellen?",
             ["move_event"] = "Diesen Termin verschieben?",
             ["create_task"] = "Diese Aufgabe erstellen?",

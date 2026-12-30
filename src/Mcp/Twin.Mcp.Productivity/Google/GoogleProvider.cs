@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Mail;
 using Google.Apis.Calendar.v3;
 using Google.Apis.Calendar.v3.Data;
 using Google.Apis.Gmail.v1;
@@ -167,6 +168,38 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
 
     public Task CreateDraftAsync(string? to, string subject, string body, CancellationToken cancellationToken) =>
         gmail.Users.Drafts.Create(new Draft { Message = new Message { Raw = GoogleMime.BuildRawMessage(to, subject, body) } }, "me").ExecuteAsync(cancellationToken);
+
+    public async Task<ReplyTarget> GetReplyTargetAsync(string id, CancellationToken cancellationToken) => ToReplyTarget(await GetHeadersAsync(id, cancellationToken));
+
+    public async Task ReplyAsync(string id, string body, CancellationToken cancellationToken) =>
+        await gmail.Users.Messages.Send(await BuildReplyAsync(id, body, cancellationToken), "me").ExecuteAsync(cancellationToken);
+
+    public async Task DraftReplyAsync(string id, string body, CancellationToken cancellationToken) =>
+        await gmail.Users.Drafts.Create(new Draft { Message = await BuildReplyAsync(id, body, cancellationToken) }, "me").ExecuteAsync(cancellationToken);
+
+    private Task<Message> GetHeadersAsync(string id, CancellationToken cancellationToken)
+    {
+        var get = gmail.Users.Messages.Get("me", id);
+        get.Format = UsersResource.MessagesResource.GetRequest.FormatEnum.Metadata;
+        return get.ExecuteAsync(cancellationToken);
+    }
+
+    private static ReplyTarget ToReplyTarget(Message message)
+    {
+        var header = Header(message, "Reply-To") is { Length: > 0 } replyTo ? replyTo : Header(message, "From");
+        return new(MailAddress.TryCreate(header, out var address) ? address.Address : null, Header(message, "Subject"));
+    }
+
+    private async Task<Message> BuildReplyAsync(string id, string body, CancellationToken cancellationToken)
+    {
+        var original = await GetHeadersAsync(id, cancellationToken);
+        var target = ToReplyTarget(original);
+        var subject = target.Subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase) ? target.Subject : "Re: " + target.Subject;
+        var raw = GoogleMime.BuildRawMessage(
+            target.To ?? throw new InvalidOperationException("The email has no single address to answer."), subject, body,
+            GoogleMime.MessageIds(Header(original, "Message-ID")), GoogleMime.MessageIds(Header(original, "References")));
+        return new Message { ThreadId = original.ThreadId, Raw = raw };
+    }
 
     public async Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken)
     {

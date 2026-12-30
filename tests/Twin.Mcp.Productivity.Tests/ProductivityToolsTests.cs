@@ -49,6 +49,8 @@ public class ProductivityToolsTests
         public Task<EmailDetail> GetEmailAsync(string id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<TaskItem> CreateTaskAsync(string title, DateOnly? due, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<ReplyTarget> GetReplyTargetAsync(string id, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task ReplyAsync(string id, string body, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<TaskItem> GetTaskAsync(string id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task UpdateTaskAsync(string id, TaskChange change, CancellationToken cancellationToken) => throw new NotSupportedException();
     }

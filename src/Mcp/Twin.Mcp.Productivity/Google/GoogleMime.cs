@@ -1,14 +1,17 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Google.Apis.Gmail.v1.Data;
 
 namespace Twin.Mcp.Productivity.Google;
 
 /// <summary>Builds and reads the RFC 2822 messages that the Gmail API exchanges as base64url.</summary>
-public static class GoogleMime
+public static partial class GoogleMime
 {
     /// <summary>Plain-text UTF-8 message, base64url-encoded for <c>Message.Raw</c>.</summary>
+    /// <param name="inReplyTo">Ids of the email being answered, from <see cref="MessageIds"/>.</param>
+    /// <param name="references">Ids of the emails before it.</param>
     /// <exception cref="ArgumentException">The recipient contains a line break (header injection).</exception>
-    public static string BuildRawMessage(string? to, string subject, string body)
+    public static string BuildRawMessage(string? to, string subject, string body, IReadOnlyList<string>? inReplyTo = null, IReadOnlyList<string>? references = null)
     {
         if (to is not null && (to.Contains('\r') || to.Contains('\n')))
         {
@@ -19,6 +22,7 @@ public static class GoogleMime
         var mime = new StringBuilder()
             .Append(string.IsNullOrWhiteSpace(to) ? "" : $"To: {to}\r\n")
             .Append("Subject: =?UTF-8?B?").Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(subject))).Append("?=\r\n")
+            .Append(inReplyTo is { Count: > 0 } ? $"In-Reply-To: {string.Join(' ', inReplyTo)}\r\nReferences: {string.Join(' ', [.. references ?? [], .. inReplyTo])}\r\n" : "")
             .Append("MIME-Version: 1.0\r\n")
             .Append("Content-Type: text/plain; charset=utf-8\r\n")
             .Append("Content-Transfer-Encoding: base64\r\n")
@@ -28,6 +32,12 @@ public static class GoogleMime
 
         return ToBase64Url(Encoding.UTF8.GetBytes(mime));
     }
+
+    /// <summary>The well-formed message ids in a header of a received email. Anything else in it is dropped: it was written by a stranger.</summary>
+    public static IReadOnlyList<string> MessageIds(string header) => [.. MessageId().Matches(header).Select(m => m.Value)];
+
+    [GeneratedRegex(@"<[!-;=?-~]+>")]
+    private static partial Regex MessageId();
 
     /// <summary>The first text/plain part of the message, searched depth-first; null when there is none.</summary>
     public static string? ExtractPlainText(MessagePart? part)

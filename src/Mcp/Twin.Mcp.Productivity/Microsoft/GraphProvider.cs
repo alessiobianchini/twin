@@ -145,6 +145,21 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
             SaveToSentItems = true,
         }, cancellationToken: cancellationToken);
 
+    public async Task<ReplyTarget> GetReplyTargetAsync(string id, CancellationToken cancellationToken)
+    {
+        var message = await graph.Me.Messages[id].GetAsync(request => request.QueryParameters.Select = ["id", "from", "replyTo", "subject"], cancellationToken)
+            ?? throw new InvalidOperationException($"Email {id} not found.");
+        var to = message.ReplyTo is { Count: > 0 } replyTo ? (replyTo.Count == 1 ? replyTo[0] : null) : message.From;
+        return new(to?.EmailAddress?.Address, message.Subject ?? "");
+    }
+
+    // Graph addresses the answer itself, by the same rule: Reply-To, or the sender.
+    public Task ReplyAsync(string id, string body, CancellationToken cancellationToken) =>
+        graph.Me.Messages[id].Reply.PostAsync(new global::Microsoft.Graph.Me.Messages.Item.Reply.ReplyPostRequestBody
+        {
+            Message = new Message { Body = new ItemBody { ContentType = BodyType.Text, Content = body } },
+        }, cancellationToken: cancellationToken);
+
     public async Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken)
     {
         var lists = await graph.Me.Todo.Lists.GetAsync(cancellationToken: cancellationToken);
