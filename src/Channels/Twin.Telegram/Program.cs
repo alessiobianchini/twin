@@ -35,6 +35,10 @@ builder.Services.AddSingleton<TelegramBotService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TelegramBotService>());
 builder.Services.AddHostedService<ReminderPoller>();
 builder.Services.AddHostedService<HealthPoller>();
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Telegram:HeartbeatFile"]))
+{
+    builder.Services.AddHostedService<Heartbeat>();
+}
 
 var brief = builder.Configuration.GetSection($"{TelegramOptions.Section}:MorningBrief").Get<MorningBriefOptions>() ?? new();
 if (brief.Enabled)
