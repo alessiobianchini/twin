@@ -79,6 +79,8 @@
   "chat.title": "Conversation",
   "chat.history.aria": "Previous conversations",
   "chat.history.ph": "History…",
+  "chat.search": "Search conversations…",
+  "chat.search.none": "No conversation has these words.",
   "chat.new": "New",
   "chat.delete": "Delete",
   "chat.confirm_delete": "Delete this conversation and its summary? This cannot be undone. Remembered facts stay.",

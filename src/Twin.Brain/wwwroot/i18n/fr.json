@@ -79,6 +79,8 @@
   "chat.title": "Conversation",
   "chat.history.aria": "Conversations précédentes",
   "chat.history.ph": "Historique…",
+  "chat.search": "Chercher dans les conversations…",
+  "chat.search.none": "Aucune conversation ne contient ces mots.",
   "chat.new": "Nouvelle",
   "chat.delete": "Supprimer",
   "chat.confirm_delete": "Supprimer cette conversation et son résumé ? Cette action est irréversible. Les faits mémorisés restent.",

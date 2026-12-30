@@ -267,7 +267,7 @@ $('composer').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const text = $('input').value.trim();
   if (!text || busy) return;
-  setBusy(true); $('input').value = ''; autoGrow();
+  closeSearch(); setBusy(true); $('input').value = ''; autoGrow();
   addMsg('me', text);
   const typing = addMsg('twin', t('chat.thinking'), 'typing');
   turnAbort = new AbortController();
@@ -310,8 +310,25 @@ async function openConversation(id) {
   }
 }
 function newChat() { conversationId = null; sessionStorage.removeItem('twin.conv'); $('log').replaceChildren(); renderEmptyChat(); }
-$('history').addEventListener('change', (ev) => { if (ev.target.value) openConversation(ev.target.value); });
-$('new-chat').addEventListener('click', newChat);
+$('history').addEventListener('change', (ev) => { if (ev.target.value) { closeSearch(); openConversation(ev.target.value); } });
+$('new-chat').addEventListener('click', () => { closeSearch(); newChat(); });
+
+/* Search in past conversations: the results take the place of the chat until one is opened or the box is emptied. */
+let searchTimer; let searchRequest = 0;
+function closeSearch() { clearTimeout(searchTimer); searchRequest++; $('history-q').value = ''; $('history-found').hidden = true; $('log').hidden = false; }
+async function searchHistory() {
+  const text = $('history-q').value.trim(); const request = ++searchRequest;
+  if (text.length < 2) { $('history-found').hidden = true; $('log').hidden = false; return; }
+  try {
+    const found = await api('/conversations/search', { method: 'POST', body: { text } });
+    if (request !== searchRequest) return; // the words changed while this search was running
+    $('history-found').replaceChildren(...(found.length ? found.map((c) => h('button', { class: 'glass card found', type: 'button', onclick: async () => { closeSearch(); await openConversation(c.id); $('input').focus(); } },
+      h('strong', {}, c.title), h('div', { class: 'meta' }, new Date(c.at).toLocaleDateString(lang)), h('div', {}, c.snippet))) : [h('p', { class: 'lead' }, t('chat.search.none'))]));
+    $('history-found').hidden = false; $('log').hidden = true;
+  } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
+}
+$('history-q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchHistory, 300); });
+$('history-q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } });
 $('delete-chat').addEventListener('click', async () => {
   if (!conversationId || turnAbort || !confirm(t('chat.confirm_delete'))) return;
   try { await api('/conversations/' + conversationId, { method: 'DELETE' }); newChat(); toast(t('chat.deleted')); loadHistoryList(); }

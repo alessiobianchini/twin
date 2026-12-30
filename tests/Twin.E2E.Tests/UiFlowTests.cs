@@ -87,6 +87,26 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
     });
 
     [E2EFact]
+    public Task A_past_conversation_is_found_by_its_words_and_opened() => RunAsync("search-chats", async page =>
+    {
+        await SignInAsync(page);
+        await page.Locator("#input").FillAsync("Where did I put the quokka brochure?");
+        await page.Locator("#send").ClickAsync();
+        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync(StubModelServer.Reply);
+        await page.Locator("#new-chat").ClickAsync();
+        var found = page.Locator("#history-found");
+
+        await page.Locator("#history-q").FillAsync("no-such-word");
+        await Assertions.Expect(found).ToContainTextAsync("No conversation has these words.");
+        await page.Locator("#history-q").FillAsync("BROCHURE quokka");
+        await found.Locator("button").ClickAsync();
+
+        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync("quokka brochure");
+        await Assertions.Expect(found).ToBeHiddenAsync();
+        await Assertions.Expect(page.Locator("#history-q")).ToHaveValueAsync("");
+    });
+
+    [E2EFact]
     public Task A_proposed_fact_is_accepted_from_the_review_queue() => RunAsync("review", async page =>
     {
         await SignInAsync(page);

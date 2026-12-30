@@ -63,12 +63,18 @@ public static class ConversationHistory
         var rows = await db.Conversations.AsNoTracking()
             .Select(c => new { c.Id, c.Channel, c.CreatedAt, Last = db.Messages.Where(m => m.ConversationId == c.Id).Max(m => (DateTimeOffset?)m.CreatedAt) })
             .OrderByDescending(c => c.Last ?? c.CreatedAt).Take(Math.Clamp(take, 1, 100)).ToListAsync(cancellationToken);
-        var ids = rows.Select(r => r.Id).ToList();
+        var titles = await TitlesAsync(db, [.. rows.Select(r => r.Id)], cancellationToken);
+        return [.. rows.Select(r => new ConversationSummary(r.Id, r.Channel, titles[r.Id], r.CreatedAt, r.Last ?? r.CreatedAt))];
+    }
+
+    /// <summary>A title for each of the conversations: the first thing the user said in it.</summary>
+    public static async Task<IReadOnlyDictionary<Guid, string>> TitlesAsync(TwinDbContext db, IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
+    {
         var firsts = await db.Messages.AsNoTracking().Where(m => ids.Contains(m.ConversationId) && m.Role == "user")
             .OrderBy(m => m.Sequence).Select(m => new { m.ConversationId, m.ContentJson }).ToListAsync(cancellationToken);
         var titles = firsts.Select(f => (f.ConversationId, Text: Display("user", f.ContentJson))).Where(f => f.Text is not null)
             .GroupBy(f => f.ConversationId).ToDictionary(g => g.Key, g => Title(g.First().Text!));
-        return [.. rows.Select(r => new ConversationSummary(r.Id, r.Channel, titles.GetValueOrDefault(r.Id, "(untitled)"), r.CreatedAt, r.Last ?? r.CreatedAt))];
+        return ids.ToDictionary(id => id, id => titles.GetValueOrDefault(id, "(untitled)"));
     }
 
     /// <returns>Null when the conversation does not exist.</returns>

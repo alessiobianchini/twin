@@ -398,6 +398,12 @@ api.MapDelete("/channels/{channel}/{externalId}/conversation", async (string cha
 });
 api.MapGet("/conversations", async (TwinDbContext db, CancellationToken ct) => Results.Ok(await ConversationHistory.ListAsync(db, 30, ct)));
 
+// POST: the words looked for must not end up in an address, which servers and proxies write to their logs.
+api.MapPost("/conversations/search", async (SearchRequest body, TwinDbContext db, CancellationToken ct) =>
+    body.Text?.Trim() is { Length: >= ConversationSearch.MinLength and <= ConversationSearch.MaxLength } text
+        ? Results.Ok(await ConversationSearch.FindAsync(db, text, ct))
+        : Results.ValidationProblem(new Dictionary<string, string[]> { ["text"] = [$"Between {ConversationSearch.MinLength} and {ConversationSearch.MaxLength} characters."] }));
+
 api.MapGet("/conversations/{id:guid}/messages", async (Guid id, TwinDbContext db, CancellationToken ct) =>
     await ConversationHistory.MessagesAsync(db, id, ct) is { } messages ? Results.Ok(messages) : Results.NotFound());
 
