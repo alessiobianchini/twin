@@ -256,7 +256,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
     }
 
     [McpServerTool(Name = "send_email", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
-    [Description("Sends a plain-text email from one linked account.")]
+    [Description("Sends a new plain-text email from one linked account. To answer an email use reply_email.")]
     public async Task<string> SendEmailAsync(
         [Description("Recipient email address.")] string to,
         [Description("Subject.")] string subject,
@@ -274,6 +274,72 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         return $"Email sent from '{target.Name}' to {to}.";
     }
 
+    [McpServerTool(Name = "reply_email", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
+    [Description("Answers an email in its own conversation, to its sender only.")]
+    public async Task<string> ReplyEmailAsync(
+        [Description("Id of the email to answer, as returned by list_emails or search_emails.")] string id,
+        [Description("Address the answer goes to: the sender's. The user sees it when asked to confirm.")] string to,
+        [Description("Subject of the email being answered, exactly as returned. The user sees it when asked to confirm.")] string subject,
+        [Description("Plain-text answer, without quoting the email.")] string body,
+        [Description("Account the email is in. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var (target, provider) = await ReplyProviderAsync(id, to, subject, account, cancellationToken);
+        await CallAsync(target, async () =>
+        {
+            await provider.ReplyAsync(id, body, cancellationToken);
+            return true;
+        });
+        return $"Reply sent from '{target.Name}' to {to}.";
+    }
+
+    [McpServerTool(Name = "draft_reply", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Saves an answer to an email as a draft in its own conversation, in a linked Google account. Nothing is sent.")]
+    public async Task<string> DraftReplyAsync(
+        [Description("Id of the email to answer, as returned by list_emails or search_emails.")] string id,
+        [Description("Address the answer goes to: the sender's. The user sees it when asked to confirm.")] string to,
+        [Description("Subject of the email being answered, exactly as returned. The user sees it when asked to confirm.")] string subject,
+        [Description("Plain-text answer, without quoting the email.")] string body,
+        [Description("Account the email is in. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var (target, provider) = await ReplyProviderAsync(id, to, subject, account, cancellationToken);
+        if (provider is not IDraftWriter writer)
+        {
+            throw NoDrafts(target);
+        }
+
+        await CallAsync(target, async () =>
+        {
+            await writer.DraftReplyAsync(id, body, cancellationToken);
+            return true;
+        });
+        return $"Reply to {to} saved as a draft in '{target.Name}', not sent.";
+    }
+
+    /// <summary>The account of the email, once the recipient and the subject the user reads are found to be the real ones.</summary>
+    private async Task<(AccountInfo Target, IProductivityProvider Provider)> ReplyProviderAsync(
+        string id, string to, string subject, string? account, CancellationToken cancellationToken)
+    {
+        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
+        var provider = await registry.GetProviderAsync(target, cancellationToken);
+        var original = await CallAsync(target, () => provider.GetReplyTargetAsync(id, cancellationToken));
+        if (original.To is null)
+        {
+            throw new McpException("This email does not ask for answers at exactly one address: the user must answer it in the mail app.");
+        }
+
+        if (!string.Equals(original.To, to.Trim(), StringComparison.OrdinalIgnoreCase) || !string.Equals(original.Subject.Trim(), subject.Trim(), StringComparison.Ordinal))
+        {
+            throw new McpException($"Nothing was written: an answer to this email goes to {original.To} and its subject is \"{original.Subject}\". If this is the right email, call again with exactly these.");
+        }
+
+        return (target, provider);
+    }
+
+    private static McpException NoDrafts(AccountInfo target) =>
+        new($"Twin can save drafts only in Google mailboxes for now: '{target.Name}' is a {target.Provider} account.");
+
     [McpServerTool(Name = "create_draft", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Saves a plain-text email as a draft in the mailbox of one linked Google account. Nothing is sent: the user finishes and sends it from Gmail.")]
     public async Task<string> CreateDraftAsync(
@@ -286,7 +352,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
         if (await registry.GetProviderAsync(target, cancellationToken) is not IDraftWriter writer)
         {
-            throw new McpException($"Twin can save drafts only in Google mailboxes for now: '{target.Name}' is a {target.Provider} account.");
+            throw NoDrafts(target);
         }
 
         await CallAsync(target, async () =>

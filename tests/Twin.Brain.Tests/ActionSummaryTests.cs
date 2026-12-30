@@ -78,6 +78,14 @@ public class ActionSummaryTests
         Assert.Equal("a[2Jb\nc\tde", text);
     }
 
+    [Fact]
+    public async Task A_reply_shows_who_gets_it_and_all_its_text()
+    {
+        var text = await ActionSummary.DescribeAsync("reply_email", Input(new { id = "m2", to = "jane@example.com", subject = "Lunch", body = "Yes" }), _ => Task.FromResult<string?>(null));
+
+        Assert.Equal("to: jane@example.com\nsubject: Lunch\nbody: Yes", text);
+    }
+
     [Theory]
     [InlineData("complete_task")]
     [InlineData("update_task")]

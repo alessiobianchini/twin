@@ -208,6 +208,8 @@
   "action.title.remember": "Remember this?",
   "action.title.send_email": "Send this email?",
   "action.title.create_draft": "Save this draft?",
+  "action.title.reply_email": "Send this reply?",
+  "action.title.draft_reply": "Save this reply as a draft?",
   "action.title.create_event": "Create this event?",
   "action.title.move_event": "Move this event?",
   "action.title.create_task": "Create this task?",

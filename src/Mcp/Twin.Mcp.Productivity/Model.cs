@@ -19,6 +19,11 @@ public sealed record EmailQuery(IReadOnlyList<string> Words, IReadOnlyList<strin
 
 public sealed record EmailDetail(string Id, string From, string Subject, DateTimeOffset ReceivedAt, string Body);
 
+/// <summary>Where an answer to an email goes.</summary>
+/// <param name="To">The address the sender wants answers at (Reply-To), or the sender's; null when it is not exactly one address.</param>
+/// <param name="Subject">Subject of the email being answered.</param>
+public sealed record ReplyTarget(string? To, string Subject);
+
 /// <summary>An email the user sent (plain text). Used only by the memory import, never offered to the agent.</summary>
 public sealed record SentEmail(string Id, DateTimeOffset SentAt, string Subject, string Body);
 
@@ -40,6 +45,10 @@ public interface IProductivityProvider
     Task<IReadOnlyList<SentEmail>> ListSentEmailsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, int max, CancellationToken cancellationToken);
 
     Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken);
+    Task<ReplyTarget> GetReplyTargetAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>Answers the email, in its conversation, to <see cref="ReplyTarget.To"/> only.</summary>
+    Task ReplyAsync(string id, string body, CancellationToken cancellationToken);
     Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken);
     Task<TaskItem> CreateTaskAsync(string title, DateOnly? due, CancellationToken cancellationToken);
     Task<TaskItem> GetTaskAsync(string id, CancellationToken cancellationToken);
@@ -58,6 +67,9 @@ public interface ICalendarWriter
 public interface IDraftWriter
 {
     Task CreateDraftAsync(string? to, string subject, string body, CancellationToken cancellationToken);
+
+    /// <summary>Like <see cref="IProductivityProvider.ReplyAsync"/>, but saved and not sent.</summary>
+    Task DraftReplyAsync(string id, string body, CancellationToken cancellationToken);
 }
 
 public interface IAccountRegistry
