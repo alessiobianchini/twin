@@ -299,6 +299,15 @@ public sealed class TelegramBotService(
         return SendMorningBriefAsync(_allowedChats, cancellationToken);
     }
 
+    /// <summary>Tells every allowed chat that today's brief was given up.</summary>
+    public async Task SendBriefGivenUpAsync(CancellationToken cancellationToken)
+    {
+        foreach (var chatId in _allowedChats)
+        {
+            await bot.SendMessage(chatId, _text.BriefGivenUp, cancellationToken: cancellationToken);
+        }
+    }
+
     /// <summary>
     /// Asks the Brain for the brief in a new conversation, which becomes the chats' current one:
     /// the user can answer the brief directly ("rispondi alla seconda email").

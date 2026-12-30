@@ -80,6 +80,7 @@ public sealed class BotText
     public required string DigestMore { get; init; }
 
     /// <summary>Something stopped working; {0} is one line per failing part.</summary>
+    public required string BriefGivenUp { get; init; }
     public required string HealthDown { get; init; }
 
     /// <summary>Something works again; {0} is the names.</summary>
@@ -141,6 +142,7 @@ public sealed class BotText
         CandidateSource = "From the source: {0}",
         DigestTitle = "What I did on my own in the last 24 hours:",
         DigestMore = "…and {0} more (see Status in the app).",
+        BriefGivenUp = "I could not prepare the morning brief today: Twin or its model did not answer. When it is back, ask for it with /brief.",
         HealthDown = "⚠️ Something is not working:\n{0}",
         HealthUp = "✅ Working again: {0}",
         BriefPrompt = """
@@ -210,6 +212,7 @@ public sealed class BotText
         CandidateSource = "Dalla fonte: {0}",
         DigestTitle = "Cosa ho fatto da solo nelle ultime 24 ore:",
         DigestMore = "…e altre {0} (vedi Stato nell'app).",
+        BriefGivenUp = "Oggi non sono riuscito a preparare il riepilogo del mattino: Twin o il suo modello non rispondevano. Quando tornano, chiedilo con /brief.",
         HealthDown = "⚠️ Qualcosa non funziona:\n{0}",
         HealthUp = "✅ Funziona di nuovo: {0}",
         BriefPrompt = """
@@ -279,6 +282,7 @@ public sealed class BotText
         CandidateSource = "De la fuente: {0}",
         DigestTitle = "Lo que hice por mi cuenta en las últimas 24 horas:",
         DigestMore = "…y {0} más (mira Estado en la aplicación).",
+        BriefGivenUp = "Hoy no he podido preparar el resumen de la mañana: Twin o su modelo no respondían. Cuando vuelvan, pídelo con /brief.",
         HealthDown = "⚠️ Algo no funciona:\n{0}",
         HealthUp = "✅ Funciona de nuevo: {0}",
         BriefPrompt = """
@@ -348,6 +352,7 @@ public sealed class BotText
         CandidateSource = "De la source : {0}",
         DigestTitle = "Ce que j'ai fait seul au cours des dernières 24 heures :",
         DigestMore = "…et {0} de plus (voir État dans l'application).",
+        BriefGivenUp = "Je n'ai pas pu préparer le résumé du matin : Twin ou son modèle ne répondait pas. Quand il sera de retour, demandez-le avec /brief.",
         HealthDown = "⚠️ Quelque chose ne fonctionne pas :\n{0}",
         HealthUp = "✅ Ça fonctionne de nouveau : {0}",
         BriefPrompt = """
@@ -417,6 +422,7 @@ public sealed class BotText
         CandidateSource = "Aus der Quelle: {0}",
         DigestTitle = "Was ich in den letzten 24 Stunden allein erledigt habe:",
         DigestMore = "…und {0} weitere (siehe Status in der App).",
+        BriefGivenUp = "Die Morgenübersicht konnte heute nicht erstellt werden: Twin oder sein Modell hat nicht geantwortet. Fordere sie später mit /brief an.",
         HealthDown = "⚠️ Etwas funktioniert nicht:\n{0}",
         HealthUp = "✅ Funktioniert wieder: {0}",
         BriefPrompt = """
