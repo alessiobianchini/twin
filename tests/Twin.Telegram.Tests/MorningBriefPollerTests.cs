@@ -23,7 +23,7 @@ public class MorningBriefPollerTests
         public bool ModelDown { get; set; }
         public int Asked { get; private set; }
         public List<string> Sent { get; } = [];
-        public string? SentAt { get; private set; }
+        public string? SentAt { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -99,5 +99,36 @@ public class MorningBriefPollerTests
         await poller.RunOnceAsync(CancellationToken.None);
 
         Assert.Single(_servers.Sent);
+    }
+
+    [Fact]
+    public async Task A_brief_given_up_for_the_day_is_told_once()
+    {
+        _servers.ModelDown = true;
+        var poller = Poller();
+        await poller.RunOnceAsync(CancellationToken.None);
+        Assert.Empty(_servers.Sent);
+
+        _clock.Now = new(2026, 12, 30, 11, 31, 0, TimeSpan.FromHours(1));
+        await poller.RunOnceAsync(CancellationToken.None);
+        _clock.Now += TimeSpan.FromMinutes(20);
+        await poller.RunOnceAsync(CancellationToken.None);
+
+        Assert.Contains("/brief", Assert.Single(_servers.Sent));
+    }
+
+    [Fact]
+    public async Task Nothing_is_told_when_the_user_got_the_brief_in_the_meantime_or_Twin_was_off()
+    {
+        _servers.ModelDown = true;
+        var poller = Poller();
+        await poller.RunOnceAsync(CancellationToken.None);
+        _servers.SentAt = "2026-12-30T10:00:00+00:00"; // asked for with /brief
+
+        _clock.Now = new(2026, 12, 30, 11, 31, 0, TimeSpan.FromHours(1));
+        await poller.RunOnceAsync(CancellationToken.None);
+        await Poller().RunOnceAsync(CancellationToken.None); // started after the window
+
+        Assert.Empty(_servers.Sent);
     }
 }

@@ -59,7 +59,7 @@ Settings of the `telegram` project (Quartz cron format, seconds first):
 | `Telegram:MorningBrief:TimeZone` | `Europe/Rome` |
 | `Telegram:MorningBrief:CatchUpHours` | `4` (how late the brief may be; `0`: only at its time) |
 
-If Twin is off at 07:30 or the model does not answer, the brief is sent as soon as it can be, up to four hours late (a new try every ten minutes), and never twice: one you asked for with `/brief` after 07:30 counts. The commands `/new` and `/memories` also answer to `/nuova` and `/ricordi`, in any language.
+If Twin is off at 07:30 or the model does not answer, the brief is sent as soon as it can be, up to four hours late (a new try every ten minutes), and never twice: one you asked for with `/brief` after 07:30 counts. If the four hours pass without one, the bot says so once. The commands `/new` and `/memories` also answer to `/nuova` and `/ricordi`, in any language.
 
 **Daily digest.** After the morning brief the bot sends one more message with what Twin did on its own in the last 24 hours (writes that ran without asking, up to 8 lines), and nothing when there was nothing. The same list, with how to undo each, is in Status.
 
