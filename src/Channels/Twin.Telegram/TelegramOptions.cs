@@ -16,5 +16,8 @@ public sealed class TelegramOptions
     /// <summary>Language of the bot's fixed messages and of the morning brief: "en" (default), "it", "es", "fr" or "de".</summary>
     public string Language { get; set; } = "en";
 
+    /// <summary>A file the bot writes every half minute to show that it is alive; scripts/up.ps1 sets it. Empty: none.</summary>
+    public string HeartbeatFile { get; set; } = "";
+
     public MorningBriefOptions MorningBrief { get; set; } = new();
 }

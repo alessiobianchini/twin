@@ -56,10 +56,10 @@ foreach ($required in 'TWIN_API_KEY', 'TOKEN_ENCRYPTION_KEY', 'POSTGRES_PASSWORD
 }
 function Setting($name, $default = '') { if ($envMap.ContainsKey($name) -and $envMap[$name] -ne '') { $envMap[$name] } else { $default } }
 
-# Starts a native service under scripts/keep.ps1, which runs it again if it ends. The recorded process is the keeper.
-function Start-Native($name, $project) {
+# Starts a native service under scripts/keep.ps1, which runs it again if it ends or hangs. The recorded process is the keeper.
+function Start-Native($name, $project, $watch) {
   $keeper = Start-Process (Get-Process -Id $PID).Path -WorkingDirectory $root -WindowStyle Hidden -PassThru -ArgumentList `
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'keep.ps1')`"", '-Name', $name, '-Project', $project
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'keep.ps1')`"", '-Name', $name, '-Project', $project, $watch
   Set-Content (Join-Path $stateDir "$name.pid") $keeper.Id
 }
 
@@ -174,7 +174,7 @@ if ($Container) {
     $env:ConnectionStrings__twindb = "Host=127.0.0.1;Port=5432;Database=twindb;Username=postgres;Password=$(Setting 'POSTGRES_PASSWORD')"
     $env:Mcp__Servers__productivity = 'http://127.0.0.1:8081/mcp'
     foreach ($k in $brain.Keys) { Set-Item -Path "Env:$k" -Value $brain[$k] }
-    Start-Native 'brain' 'src/Twin.Brain'
+    Start-Native 'brain' 'src/Twin.Brain' '-HealthUrl http://127.0.0.1:8080/health'
   }
 }
 
@@ -199,7 +199,8 @@ if (Setting 'TELEGRAM_BOT_TOKEN') {
     New-Item -ItemType Directory -Force $stateDir | Out-Null
     $env:services__brain__http__0 = 'http://127.0.0.1:8080'
     foreach ($k in $telegram.Keys) { Set-Item -Path "Env:$k" -Value $telegram[$k] }
-    Start-Native 'telegram' 'src/Channels/Twin.Telegram'
+    $env:Telegram__HeartbeatFile = Join-Path $stateDir 'telegram.heartbeat'
+    Start-Native 'telegram' 'src/Channels/Twin.Telegram' "-HeartbeatFile `"$($env:Telegram__HeartbeatFile)`""
   }
   Write-Host 'The Telegram bot is starting: its log is .twin/telegram.log (native) or `logs twin-telegram`.'
   if (-not (Setting 'TELEGRAM_ALLOWED_CHAT_IDS')) {
