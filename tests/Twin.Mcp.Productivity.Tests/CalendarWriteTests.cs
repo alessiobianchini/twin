@@ -15,7 +15,7 @@ using Twin.Mcp.Productivity.Microsoft;
 
 namespace Twin.Mcp.Productivity.Tests;
 
-/// <summary>create_event and move_event through the real Google provider, over a fake HTTP server.</summary>
+/// <summary>create_event, move_event and create_task through the real Google provider, over a fake HTTP server.</summary>
 public class CalendarWriteTests
 {
     private const string Dentist =
@@ -115,6 +115,19 @@ public class CalendarWriteTests
         await Assert.ThrowsAsync<McpException>(() => Google(server).CreateEventAsync("Dentist", start, end));
 
         Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task A_task_is_created_with_its_due_date()
+    {
+        var server = new FakeServer("""{"id":"x1","title":"Pay the bill","due":"2026-12-31T00:00:00.000Z"}""");
+
+        await Google(server).CreateTaskAsync("Pay the bill", "2026-12-31");
+
+        var (method, _, body) = server.Requests[^1];
+        Assert.Equal(HttpMethod.Post, method);
+        Assert.Equal("Pay the bill", body!.Value.GetProperty("title").GetString());
+        Assert.Equal("2026-12-31T00:00:00.000Z", body.Value.GetProperty("due").GetString());
     }
 
     [Fact]
