@@ -367,6 +367,9 @@ api.MapGet("/status", async (TwinDbContext db, IOptions<TwinOptions> twin, IOpti
     }
 
     var results = await Task.WhenAll(probes);
+    var backup = Twin.Brain.Settings.BackupStatus.Describe(await Twin.Brain.Settings.BackupStatus.GetAsync(db, ct), DateTimeOffset.UtcNow,
+        DateTime.UtcNow - System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime());
+    results = [.. results, new Dependency("backup", backup.Ok, backup.Detail, 0)];
     if (failures.Problem() is { } problem)
     {
         results = [.. results, new Dependency("recent chat turns", false, problem, 0)];

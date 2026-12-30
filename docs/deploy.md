@@ -73,14 +73,23 @@ encrypted OAuth tokens. Facts are stored **unencrypted**, so protect the backups
 On Windows, with Docker or Podman, the scripts do it for you:
 
 ```powershell
-powershell -File scripts/backup.ps1                         # dated dumps of twindb and productivitydb in backups/ (keeps the last 14)
+powershell -File scripts/backup.ps1                         # dated dumps of twindb and productivitydb in backups/
 powershell -File scripts/restore.ps1 -File backups\twindb-20261222-000650.dump -Database twindb_check   # try a restore on a copy first
 powershell -File scripts/restore.ps1 -File backups\twindb-20261222-000650.dump                          # restore over the live database (stop the Brain first)
 ```
 
-`backup.ps1` lists each dump back before it counts it as a backup. Schedule it (Task Scheduler: a daily run of
-`powershell -File <repo>\scripts\backup.ps1`) and copy `backups/` somewhere else, on an encrypted disk. API keys are not in
-the database, so they are not in the dumps.
+`backup.ps1` lists each dump back before it counts it as a backup. It keeps the newest 14, the last one of each of the newest
+14 days and the last one of each of the newest 8 weeks. API keys are not in the database, so they are not in the dumps.
+
+Have it done every day, with a copy in a second folder (an encrypted disk, better not the same one):
+
+```powershell
+powershell -File scripts/backup.ps1 -DailyAt 13:00 -CopyTo E:\twin-backups
+```
+
+This registers the Windows task `Twin backup`; if the PC is off at that time, the backup is made when you are signed in again.
+Status shows when the last good backup was made and, after two days without one, reports a problem, which the Telegram bot sends too.
+A backup made without the script is not seen there.
 
 Elsewhere, with compose: `docker compose exec -T postgres pg_dump -U postgres -Fc twindb > twindb.dump` and
 `pg_restore --clean --if-exists --no-owner -d twindb` inside the container.
