@@ -17,7 +17,12 @@ public sealed record EmailSummary(string Id, string From, string Subject, DateTi
 /// <param name="From">Words of the sender's name or address.</param>
 public sealed record EmailQuery(IReadOnlyList<string> Words, IReadOnlyList<string> From, DateOnly? Since, DateOnly? Until);
 
-public sealed record EmailDetail(string Id, string From, string Subject, DateTimeOffset ReceivedAt, string Body);
+public sealed record EmailDetail(string Id, string From, string Subject, DateTimeOffset ReceivedAt, string Body, IReadOnlyList<EmailAttachment>? Attachments = null);
+
+/// <param name="Id">The provider's id; Gmail gives a new one at every read of the email.</param>
+/// <param name="Name">File name, chosen by the sender.</param>
+/// <param name="Content">Only when the provider sent it with the email, as Gmail does for small ones.</param>
+public sealed record EmailAttachment(string Id, string Name, string Type, long Size, byte[]? Content = null);
 
 /// <summary>Where an answer to an email goes.</summary>
 /// <param name="To">The address the sender wants answers at (Reply-To), or the sender's; null when it is not exactly one address.</param>
@@ -40,6 +45,9 @@ public interface IProductivityProvider
     Task<IReadOnlyList<EmailSummary>> ListEmailsAsync(bool unreadOnly, int max, CancellationToken cancellationToken);
     Task<IReadOnlyList<EmailSummary>> SearchEmailsAsync(EmailQuery query, int max, CancellationToken cancellationToken);
     Task<EmailDetail> GetEmailAsync(string id, CancellationToken cancellationToken);
+
+    /// <returns>Null when the attachment is not a file, for example another email or a link.</returns>
+    Task<byte[]?> GetAttachmentAsync(string emailId, EmailAttachment attachment, CancellationToken cancellationToken);
 
     /// <summary>Emails in the Sent folder with <paramref name="fromUtc"/> &lt;= sent &lt; <paramref name="toUtc"/>, newest first, at most <paramref name="max"/>.</summary>
     Task<IReadOnlyList<SentEmail>> ListSentEmailsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, int max, CancellationToken cancellationToken);

@@ -45,7 +45,7 @@ never go to Claude. You see, edit, export and delete it on the Persona screen; e
 
 | Kind of action | Examples | Behaviour |
 |---|---|---|
-| Read | listing events, searching memory | runs |
+| Read | listing events, searching memory, reading an email or a file attached to it | runs |
 | Write | saving a fact, creating a reminder | runs, unless this conversation has read external content (email, web, documents): then it asks |
 | Dangerous | sending or answering an email, creating, moving or deleting a calendar event, completing or changing a task | always asks: Confirm / Cancel in the chat or on Telegram |
 

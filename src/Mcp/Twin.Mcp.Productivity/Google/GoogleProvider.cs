@@ -130,8 +130,12 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
             Header(message, "From"),
             Header(message, "Subject"),
             Received(message),
-            GoogleMime.ExtractPlainText(message.Payload) ?? message.Snippet ?? "");
+            GoogleMime.ExtractPlainText(message.Payload) ?? message.Snippet ?? "",
+            [.. GoogleMime.Attachments(message.Payload)]);
     }
+
+    public async Task<byte[]?> GetAttachmentAsync(string emailId, EmailAttachment attachment, CancellationToken cancellationToken) =>
+        attachment.Content ?? GoogleMime.FromBase64Url((await gmail.Users.Messages.Attachments.Get("me", emailId, attachment.Id).ExecuteAsync(cancellationToken)).Data);
 
     public async Task<IReadOnlyList<SentEmail>> ListSentEmailsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, int max, CancellationToken cancellationToken)
     {

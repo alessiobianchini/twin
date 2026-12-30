@@ -17,6 +17,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
 {
     private const int MaxDays = 31;
     private const int MaxEmails = 50;
+    public const long MaxAttachmentBytes = 10_000_000;
     public const int MaxSentEmails = 200;
     public const int MaxSentBodyChars = 20_000;
     private static readonly TimeSpan SentEmailsTimeout = TimeSpan.FromSeconds(90); // under the 100 seconds the Brain's HTTP client waits
@@ -237,7 +238,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
             }));
 
     [McpServerTool(Name = "read_email", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Reads the full text of one email returned by list_emails or search_emails.")]
+    [Description("Reads the full text of one email returned by list_emails or search_emails, and lists its attachments.")]
     public async Task<string> ReadEmailAsync(
         [Description("Account name, as returned with the email.")] string account,
         [Description("Email id, as returned by list_emails or search_emails.")] string id,
@@ -246,7 +247,35 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
         var provider = await registry.GetProviderAsync(target, cancellationToken);
         var mail = await CallAsync(target, () => provider.GetEmailAsync(id, cancellationToken));
-        return Serialize(new { account = target.Name, mail.Id, mail.From, mail.Subject, received = Local(mail.ReceivedAt), mail.Body });
+        return Serialize(new { account = target.Name, mail.Id, mail.From, mail.Subject, received = Local(mail.ReceivedAt), mail.Body,
+            attachments = (mail.Attachments ?? []).Select((a, i) => new { number = i + 1, a.Name, a.Type, a.Size }) });
+    }
+
+    [McpServerTool(Name = "get_email_attachment", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
+    [Description("Returns one attachment of an email as base64. Used by read_attachment in the Brain, not offered to the assistant.")]
+    public async Task<string> GetEmailAttachmentAsync(
+        [Description("Account name, as returned with the email.")] string account,
+        [Description("Email id, as returned by list_emails or search_emails.")] string id,
+        [Description("Number of the attachment, as returned by read_email.")] int number,
+        CancellationToken cancellationToken = default)
+    {
+        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
+        var provider = await registry.GetProviderAsync(target, cancellationToken);
+        var files = (await CallAsync(target, () => provider.GetEmailAsync(id, cancellationToken))).Attachments ?? [];
+        if (number < 1 || number > files.Count)
+        {
+            throw new McpException(files.Count == 0 ? "This email has no attachments." : $"This email has {files.Count} attachments: number must be between 1 and {files.Count}.");
+        }
+
+        var file = files[number - 1];
+        if (file.Size > MaxAttachmentBytes)
+        {
+            throw new McpException($"The attachment is too large: at most {MaxAttachmentBytes / 1_000_000} MB are read.");
+        }
+
+        var content = await CallAsync(target, () => provider.GetAttachmentAsync(id, file, cancellationToken))
+            ?? throw new McpException("This attachment is not a file (for example another email, or a link to a file in the cloud), so it cannot be read.");
+        return Serialize(new { file.Name, content });
     }
 
     [McpServerTool(Name = "list_sent_emails", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]

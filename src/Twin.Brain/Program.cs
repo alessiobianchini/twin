@@ -136,6 +136,11 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration[$"{Twin.Brain.Documents.Ocr
 builder.Services.AddOptions<Twin.Brain.Documents.DocumentWatchOptions>().Bind(builder.Configuration.GetSection(Twin.Brain.Documents.DocumentWatchOptions.Section));
 builder.Services.AddHostedService<Twin.Brain.Documents.DocumentFolderWatcher>();
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Documents.SearchDocumentsTool>();
+if (builder.Configuration.GetSection($"{McpOptions.Section}:{nameof(McpOptions.Servers)}").GetChildren().Any())
+{
+    builder.Services.AddScoped<ITwinTool, Twin.Brain.Documents.ReadAttachmentTool>(); // the accounts server fetches the file
+}
+
 builder.Services.AddScoped<ITwinTool, ForgetTool>();
 builder.Services.AddScoped<ITwinTool, SupersedeFactTool>();
 builder.Services.AddScoped<ITwinTool, RestoreMemoryTool>();
