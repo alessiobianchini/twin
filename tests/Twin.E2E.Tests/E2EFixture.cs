@@ -40,6 +40,15 @@ public sealed class E2EFixture : IAsyncLifetime
                 Text = CandidateText, SourceKind = "import", SourceRef = "e2e", Excerpt = "I take my espresso without sugar.",
                 Confidence = 0.9, Status = CandidateStatus.Pending, CreatedAt = DateTimeOffset.UtcNow,
             });
+            // Two past tool calls for the activity page.
+            foreach (var (tool, failed) in new[] { ("e2e_worked", false), ("e2e_failed", true) })
+            {
+                db.AuditLog.Add(new AuditEntry
+                {
+                    ConversationId = Guid.NewGuid(), ToolName = tool, InputJson = "{}", Decision = "Confirmed", IsError = failed, Outcome = "invented", At = DateTimeOffset.UtcNow,
+                });
+            }
+
             await db.SaveChangesAsync();
         }
 

@@ -36,6 +36,7 @@
       <button class="nav" data-view="memory"><span class="ico">❖</span><span data-i18n="nav.memory"></span></button>
       <button class="nav" data-view="import"><span class="ico">⇣</span><span data-i18n="nav.import"></span></button>
       <button class="nav" data-view="persona"><span class="ico">◎</span><span data-i18n="nav.persona"></span></button>
+      <button class="nav" data-view="activity"><span class="ico">≡</span><span data-i18n="nav.activity"></span></button>
       <button class="nav" data-view="status"><span class="ico">⌁</span><span data-i18n="nav.status"></span></button>
       <div class="rail-foot">
         <div class="status"><i id="dot" class="dot"></i><span id="status-text" class="mono">…</span></div>
@@ -140,6 +141,17 @@
           <p id="mail-result" class="hint" hidden></p>
         </form>
         <div id="import-status" class="glass panel" hidden></div>
+      </section>
+
+      <section id="view-activity" class="view" hidden>
+        <header class="bar"><h2 data-i18n="act.title"></h2><button id="reload-activity" class="btn ghost small" data-i18n="common.reload"></button></header>
+        <p class="lead" data-i18n="act.lead"></p>
+        <div class="row">
+          <select id="activity-tool" class="field grow" data-i18n-aria="act.tool"></select>
+          <label class="switch"><input id="activity-failed" type="checkbox"><span data-i18n="act.failed"></span></label>
+        </div>
+        <div id="activity" class="stack"></div>
+        <button id="activity-more" class="btn ghost small" type="button" data-i18n="act.more" hidden></button>
       </section>
 
       <section id="view-status" class="view" hidden>
