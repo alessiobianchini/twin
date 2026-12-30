@@ -66,6 +66,11 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
             request.Q = "is:unread";
         }
 
+        return await SummariesAsync(request, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<EmailSummary>> SummariesAsync(UsersResource.MessagesResource.ListRequest request, CancellationToken cancellationToken)
+    {
         var page = await request.ExecuteAsync(cancellationToken);
         List<EmailSummary> result = [];
         foreach (var item in page.Messages ?? [])
@@ -84,6 +89,31 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
         }
 
         return result;
+    }
+
+    public Task<IReadOnlyList<EmailSummary>> SearchEmailsAsync(EmailQuery query, int max, CancellationToken cancellationToken)
+    {
+        List<string> terms = [.. query.Words];
+        if (query.From.Count > 0)
+        {
+            terms.Add($"from:({string.Join(' ', query.From)})");
+        }
+
+        // Seconds, because Gmail reads a plain date in its own time zone.
+        if (query.Since is { } since)
+        {
+            terms.Add($"after:{Midnight(since).ToUnixTimeSeconds()}");
+        }
+
+        if (query.Until is { } until)
+        {
+            terms.Add($"before:{Midnight(until.AddDays(1)).ToUnixTimeSeconds()}");
+        }
+
+        var request = gmail.Users.Messages.List("me");
+        request.Q = string.Join(' ', [.. terms, "-in:sent", "-in:drafts"]);
+        request.MaxResults = max;
+        return SummariesAsync(request, cancellationToken);
     }
 
     public async Task<EmailDetail> GetEmailAsync(string id, CancellationToken cancellationToken)
@@ -177,11 +207,17 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
         if (value?.Date is { } date)
         {
             // All-day event: midnight in the user's time zone.
-            var midnight = DateTime.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-            return new DateTimeOffset(midnight, timeZone.GetUtcOffset(midnight)).ToUniversalTime();
+            return Midnight(DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture));
         }
 
         return DateTimeOffset.MinValue;
+    }
+
+    /// <summary>The start of a day in the user's time zone, in UTC.</summary>
+    private DateTimeOffset Midnight(DateOnly day)
+    {
+        var midnight = day.ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(midnight, timeZone.GetUtcOffset(midnight)).ToUniversalTime();
     }
 
     private static string Header(Message message, string name) =>

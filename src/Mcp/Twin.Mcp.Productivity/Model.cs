@@ -11,6 +11,11 @@ public sealed record EventDetail(string Id, string Subject, DateTimeOffset Start
 
 public sealed record EmailSummary(string Id, string From, string Subject, DateTimeOffset ReceivedAt, bool IsRead, string Preview);
 
+/// <summary>What to look for in received mail: every word must match. The days are in the user's time zone, both included.</summary>
+/// <param name="Words">Words anywhere in the email; plain words only, no search operators.</param>
+/// <param name="From">Words of the sender's name or address.</param>
+public sealed record EmailQuery(IReadOnlyList<string> Words, IReadOnlyList<string> From, DateOnly? Since, DateOnly? Until);
+
 public sealed record EmailDetail(string Id, string From, string Subject, DateTimeOffset ReceivedAt, string Body);
 
 /// <summary>An email the user sent (plain text). Used only by the memory import, never offered to the agent.</summary>
@@ -23,6 +28,7 @@ public interface IProductivityProvider
 {
     Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken);
     Task<IReadOnlyList<EmailSummary>> ListEmailsAsync(bool unreadOnly, int max, CancellationToken cancellationToken);
+    Task<IReadOnlyList<EmailSummary>> SearchEmailsAsync(EmailQuery query, int max, CancellationToken cancellationToken);
     Task<EmailDetail> GetEmailAsync(string id, CancellationToken cancellationToken);
 
     /// <summary>Emails in the Sent folder with <paramref name="fromUtc"/> &lt;= sent &lt; <paramref name="toUtc"/>, newest first, at most <paramref name="max"/>.</summary>

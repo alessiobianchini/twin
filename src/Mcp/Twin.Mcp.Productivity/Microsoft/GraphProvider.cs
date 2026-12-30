@@ -8,6 +8,7 @@ namespace Twin.Mcp.Productivity.Microsoft;
 public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvider
 {
     private const int MaxPageSize = 50;
+    private static readonly string[] SummaryFields = ["id", "from", "subject", "receivedDateTime", "isRead", "bodyPreview"];
 
     // Ask Graph for UTC so every DateTimeTimeZone value can be parsed the same way.
     private const string PreferUtc = "outlook.timezone=\"UTC\"";
@@ -38,7 +39,7 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
         var page = await graph.Me.MailFolders["inbox"].Messages.GetAsync(request =>
         {
             request.QueryParameters.Top = max;
-            request.QueryParameters.Select = ["id", "from", "subject", "receivedDateTime", "isRead", "bodyPreview"];
+            request.QueryParameters.Select = SummaryFields;
             request.QueryParameters.Orderby = ["receivedDateTime desc"];
             if (unreadOnly)
             {
@@ -46,14 +47,43 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
             }
         }, cancellationToken);
 
-        return [.. (page?.Value ?? []).Select(m => new EmailSummary(
+        return Summaries(page);
+    }
+
+    public async Task<IReadOnlyList<EmailSummary>> SearchEmailsAsync(EmailQuery query, int max, CancellationToken cancellationToken)
+    {
+        List<string> terms = [.. query.Words, .. query.From.Select(word => $"from:{word}")];
+        if (query.Since is { } since)
+        {
+            terms.Add($"received>={Day(since)}");
+        }
+
+        if (query.Until is { } until)
+        {
+            terms.Add($"received<={Day(until)}");
+        }
+
+        // Only the inbox: Graph cannot leave the sent mail out of a search of the whole mailbox. Results come newest first.
+        var page = await graph.Me.MailFolders["inbox"].Messages.GetAsync(request =>
+        {
+            request.QueryParameters.Search = $"\"{string.Join(" AND ", terms)}\"";
+            request.QueryParameters.Top = max;
+            request.QueryParameters.Select = SummaryFields;
+        }, cancellationToken);
+
+        return Summaries(page);
+    }
+
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static IReadOnlyList<EmailSummary> Summaries(MessageCollectionResponse? page) =>
+        [.. (page?.Value ?? []).Select(m => new EmailSummary(
             m.Id!,
             Sender(m),
             m.Subject ?? "",
             m.ReceivedDateTime ?? DateTimeOffset.MinValue,
             m.IsRead ?? false,
             m.BodyPreview ?? ""))];
-    }
 
     public async Task<EmailDetail> GetEmailAsync(string id, CancellationToken cancellationToken)
     {
