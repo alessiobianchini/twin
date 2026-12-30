@@ -1,6 +1,7 @@
 using System.Net;
 using Google;
 using Google.Apis.Auth.OAuth2.Responses;
+using Microsoft.Kiota.Abstractions;
 
 namespace Twin.Mcp.Productivity;
 
@@ -18,6 +19,18 @@ public static class ProviderErrors
         GoogleApiException google => ExplainGoogle(account, google),
         _ => null,
     };
+
+    /// <summary>Whose fault an unexpected failure is, so that the model does not blame the wrong side.</summary>
+    public static string Unexpected(string account, Exception exception) => exception switch
+    {
+        GoogleApiException google => Refused(account, (int)google.HttpStatusCode),
+        ApiException graph => Refused(account, graph.ResponseStatusCode),
+        HttpRequestException => $"Twin could not reach the provider of '{account}': there may be a network problem.",
+        _ => $"Twin failed while handling the request for '{account}'. This is a fault in Twin, not in the account or its provider: say so, and that the details are in the log of the accounts server.",
+    };
+
+    private static string Refused(string account, int status) =>
+        $"The provider of '{account}' refused the request (HTTP {status}), for a reason Twin does not know. Do not guess it.";
 
     public static string SignInExpired(string account) => $"The Google sign-in of '{account}' expired or was revoked. {LinkAgain(account)}";
 

@@ -13,7 +13,7 @@ namespace Twin.Mcp.Productivity;
 /// OpenWorld on a read tool marks its output as untrusted external content.
 /// </summary>
 [McpServerToolType]
-public sealed class ProductivityTools(IAccountRegistry registry, IOptions<ProductivityOptions> options, TimeProvider time)
+public sealed class ProductivityTools(IAccountRegistry registry, IOptions<ProductivityOptions> options, TimeProvider time, ILogger<ProductivityTools>? logger = null)
 {
     private const int MaxDays = 31;
     private const int MaxEmails = 50;
@@ -356,8 +356,8 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
             : throw new McpException($"Twin can change only Google calendars for now: '{target.Name}' is a {target.Provider} account, whose calendar it can only read.");
     }
 
-    /// <summary>Runs one provider call; a refusal with a known cause reaches the model as a sentence it can pass on.</summary>
-    private static async Task<T> CallAsync<T>(AccountInfo account, Func<Task<T>> call)
+    /// <summary>Runs one provider call; a failure reaches the model as a sentence it can pass on, that says at least whose fault it is.</summary>
+    private async Task<T> CallAsync<T>(AccountInfo account, Func<Task<T>> call)
     {
         try
         {
@@ -366,6 +366,11 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         catch (Exception ex) when (ProviderErrors.Explain(account.Name, ex) is { } explanation)
         {
             throw new McpException(explanation, ex);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or McpException))
+        {
+            logger?.LogError(ex, "A call for account {Account} failed", account.Name);
+            throw new McpException(ProviderErrors.Unexpected(account.Name, ex), ex);
         }
     }
 
