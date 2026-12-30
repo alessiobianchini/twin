@@ -18,9 +18,9 @@ Where Twin is and what comes next. Work is tracked as [issues](https://github.co
 - **Import:** pasted text, chat exports (Claude, ChatGPT, Telegram, WhatsApp), public profile pages, sent mail (Gmail and Microsoft, scope and caps; Microsoft tested with fakes only).
 - **Google:** calendar (read, create and move events), mail (list, search, read, draft, send) and tasks, each run with a real account ([#3](https://github.com/alessiobianchini/twin/issues/3)).
 - **Persona:** versioned profile, interview, style learned from a chat, corrections, Twin test.
-- **Autonomy:** per-tool rules, daily digest, undo.
+- **Autonomy:** per-tool rules, daily digest, undo, and a page with everything Twin did.
 - **Channels:** installable desktop web app in five languages, Telegram bot, command line.
-- **Operations:** Docker Compose, backup and restore, key rotation, per-device sessions, release pipeline.
+- **Operations:** Docker Compose, daily backup and restore, restart of services that end or hang, key rotation, per-device sessions, code scanning, release pipeline (publishing not tried yet).
 
 ## Next: verify it in the real world
 
@@ -37,9 +37,8 @@ These parts are built and covered by automated tests, but not yet fully proven w
 
 From an audit of the code at the end of 2026, most important first. The [1.0 milestone](https://github.com/alessiobianchini/twin/milestones) has them all.
 
-- **Trust:** no tool that only pretends ([#42](https://github.com/alessiobianchini/twin/issues/42)), daily backups that watch themselves ([#43](https://github.com/alessiobianchini/twin/issues/43)), an activity page over the audit log ([#49](https://github.com/alessiobianchini/twin/issues/49)), code scanning ([#52](https://github.com/alessiobianchini/twin/issues/52)).
-- **Everyday use:** answer an email in its conversation ([#45](https://github.com/alessiobianchini/twin/issues/45)), complete and change tasks ([#46](https://github.com/alessiobianchini/twin/issues/46)), cancel events and write to Microsoft calendars ([#48](https://github.com/alessiobianchini/twin/issues/48)).
-- **Reliability:** long conversations with Claude ([#47](https://github.com/alessiobianchini/twin/issues/47)), services that hang ([#50](https://github.com/alessiobianchini/twin/issues/50)), a word when the morning brief is given up ([#53](https://github.com/alessiobianchini/twin/issues/53)).
+- **Everyday use:** answering an email in its conversation ([#45](https://github.com/alessiobianchini/twin/issues/45)), completing and changing tasks ([#46](https://github.com/alessiobianchini/twin/issues/46)) and deleting events ([#48](https://github.com/alessiobianchini/twin/issues/48)) are built and wait for a run with a real account. Writing to Microsoft calendars is not built ([#48](https://github.com/alessiobianchini/twin/issues/48)).
+- **Reliability:** bounding long conversations with Claude when there is no local model to write the notes ([#47](https://github.com/alessiobianchini/twin/issues/47)).
 - **For other people:** a first release with images that can be pulled ([#44](https://github.com/alessiobianchini/twin/issues/44)), accessibility ([#51](https://github.com/alessiobianchini/twin/issues/51)).
 
 **1.0 means** both lists are done and a second person has installed Twin from the docs alone.
