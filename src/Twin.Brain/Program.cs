@@ -197,6 +197,7 @@ builder.Services.AddScoped<ITwinTool, Twin.Brain.Persona.ProposePersonaLineTool>
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Persona.NextInterviewQuestionsTool>();
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Persona.SetAlterEgoTool>();
 builder.Services.AddScoped<Twin.Brain.Reminders.ReminderStore>();
+builder.Services.AddSingleton<Twin.Brain.Reminders.ChannelPresence>();
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Reminders.ScheduleReminderTool>();
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Reminders.ListRemindersTool>();
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Reminders.CancelReminderTool>();
@@ -316,7 +317,7 @@ Twin.Brain.Episodes.EpisodeEndpoints.Map(api);
 Twin.Brain.Autonomy.AutonomyEndpoints.Map(api);
 CandidateEndpoints.Map(api);
 
-api.MapGet("/status", async (TwinDbContext db, IOptions<TwinOptions> twin, IOptions<LocalModelOptions> local, IOptions<MemoryOptions> memory, IOptions<McpOptions> mcp, McpToolHub hub, IHttpClientFactory http, IServiceProvider services, ModelFailureStreak failures, CancellationToken ct) =>
+api.MapGet("/status", async (TwinDbContext db, IOptions<TwinOptions> twin, IOptions<LocalModelOptions> local, IOptions<MemoryOptions> memory, IOptions<McpOptions> mcp, McpToolHub hub, IHttpClientFactory http, IServiceProvider services, ModelFailureStreak failures, Twin.Brain.Reminders.ChannelPresence channels, CancellationToken ct) =>
 {
     var health = services.GetService<EmbeddingHealth>();
     var report = await StatusInfo.BuildAsync(db, twin, local, memory, Environment.GetEnvironmentVariable, ct, health);
@@ -370,6 +371,13 @@ api.MapGet("/status", async (TwinDbContext db, IOptions<TwinOptions> twin, IOpti
     if (failures.Problem() is { } problem)
     {
         results = [.. results, new Dependency("recent chat turns", false, problem, 0)];
+    }
+
+    if (channels.Quiet("telegram") is { } quiet)
+    {
+        results = [.. results, quiet < TimeSpan.FromMinutes(2)
+            ? new Dependency("telegram bot", true, "running", 0)
+            : new Dependency("telegram bot", false, $"not heard from for {quiet.TotalMinutes:0} minutes: it may have stopped", 0)];
     }
 
     return Results.Ok(report with { Dependencies = results });

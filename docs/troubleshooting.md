@@ -9,6 +9,7 @@ The log of the Brain has one line per problem; a failed request shows a *Referen
 |---|---|---|
 | "Invalid key." | The access key is wrong. | Use `TWIN_API_KEY` from `.env`. |
 | "Too many wrong keys. Try again in N seconds." | Ten wrong keys in a minute lock your address for 1-15 minutes. | Wait; the right key does not unlock it earlier. A restart clears it. |
+| Status says "telegram bot: not heard from" | The bot stopped or cannot reach the Brain. | It is started again by itself; if not, see `.twin/telegram.previous.log` and run `scripts/up.ps1`. |
 | "The Brain is not responding: ..." | The page cannot reach the Brain. | Check it runs (`http://127.0.0.1:8080/health`); `scripts/up.ps1`. |
 | "The model is unreachable. Check Status..." | The chat model did not connect or errored. | Status > local model / Claude credentials. Start vLLM/Ollama, check `LOCAL_MODEL_ENDPOINT`, or set `ANTHROPIC_API_KEY` / `ant auth login`. |
 | "The model did not answer in time..." | The model is loaded or overloaded. | Try again; for a local model raise `Twin:LocalModel:TurnTimeoutSeconds`. |
