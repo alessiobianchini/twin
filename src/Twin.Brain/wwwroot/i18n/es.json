@@ -205,6 +205,8 @@
   "action.title.restore_memory": "¿Restaurar este recuerdo?",
   "action.title.remember": "¿Recordar esto?",
   "action.title.send_email": "¿Enviar este correo?",
+  "action.title.create_event": "¿Crear este evento?",
+  "action.title.move_event": "¿Mover este evento?",
   "auto.title": "Lo que Twin puede hacer por su cuenta",
   "auto.lead": "Las herramientas que se ejecutan sin preguntar pueden configurarse para que te pregunten antes. Leer siempre es libre y las acciones de riesgo siempre preguntan. Solo tú puedes cambiarlo aquí: nada de lo que Twin lee puede hacerlo.",
   "auto.ask": "Preguntarme antes",

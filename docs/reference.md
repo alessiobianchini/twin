@@ -77,7 +77,9 @@ $bytes = New-Object byte[] 32
 dotnet user-secrets set "Parameters:token-encryption-key" ([Convert]::ToBase64String($bytes)) --project src/Twin.AppHost
 ```
 
-Tools: `list_accounts`, `connect_microsoft_account`, `connect_google_account`, `list_events`, `list_emails`, `read_email`, `send_email` (needs confirmation), `list_tasks`, `create_task`. `list_sent_emails` also exists, but only the Brain's mail import calls it: it is not offered to the model (see [Import from sent mail](#import-from-sent-mail)).
+Tools: `list_accounts`, `connect_microsoft_account`, `connect_google_account`, `list_events`, `create_event` and `move_event` (both need confirmation), `list_emails`, `read_email`, `send_email` (needs confirmation), `list_tasks`, `create_task`. `list_sent_emails` also exists, but only the Brain's mail import calls it: it is not offered to the model (see [Import from sent mail](#import-from-sent-mail)).
+`create_event` and `move_event` work on Google calendars only; Microsoft calendars are read-only. They invite nobody, and all-day events and events with other people are not moved. Twin has no tool to delete events, search mail or save drafts.
+A Google account linked before these tools existed keeps working for reading; to allow changes, link it again with the same name and address.
 Tokens are stored in Postgres encrypted with AES-256-GCM; changing `token-encryption-key` means linking the accounts again.
 
 ### Microsoft accounts

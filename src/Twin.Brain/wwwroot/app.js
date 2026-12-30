@@ -206,7 +206,7 @@ function addCorrectable(box, original) {
   box.append(h('div', {}, link));
 }
 
-const TITLES = new Set(['forget', 'restore_memory', 'remember', 'send_email']);
+const TITLES = new Set(['forget', 'restore_memory', 'remember', 'send_email', 'create_event', 'move_event']);
 function addAction(a) {
   const card = h('div', { class: 'action' });
   const pretty = a.summary || (() => { try { return JSON.stringify(JSON.parse(a.inputJson), null, 2); } catch { return a.inputJson; } })();

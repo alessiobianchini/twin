@@ -84,9 +84,9 @@ public class ProductivityToolsTests
     public async Task Events_of_all_accounts_are_merged_in_start_order_with_local_times()
     {
         var personal = new FakeProvider();
-        personal.Events.Add(new("Palestra", Now.AddHours(10), Now.AddHours(11), false, null));
+        personal.Events.Add(new("e2", "Palestra", Now.AddHours(10), Now.AddHours(11), false, null));
         var work = new FakeProvider();
-        work.Events.Add(new("Standup", Now.AddHours(1), Now.AddHours(1.25), false, "Teams"));
+        work.Events.Add(new("e1", "Standup", Now.AddHours(1), Now.AddHours(1.25), false, "Teams"));
 
         var json = await Tools(new FakeRegistry((Personal, personal), (Work, work))).ListEventsAsync();
 
@@ -94,6 +94,7 @@ public class ProductivityToolsTests
         var events = doc.RootElement.EnumerateArray().ToList();
         Assert.Equal(["Standup", "Palestra"], events.Select(e => e.GetProperty("subject").GetString()));
         Assert.Equal("lavoro", events[0].GetProperty("account").GetString());
+        Assert.Equal("e1", events[0].GetProperty("id").GetString());
         Assert.StartsWith("2026-12-21T10:00:00+01:00", events[0].GetProperty("start").GetString());
     }
 

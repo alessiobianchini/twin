@@ -205,6 +205,8 @@
   "action.title.restore_memory": "Diese Erinnerung wiederherstellen?",
   "action.title.remember": "Das merken?",
   "action.title.send_email": "Diese E-Mail senden?",
+  "action.title.create_event": "Diesen Termin erstellen?",
+  "action.title.move_event": "Diesen Termin verschieben?",
   "auto.title": "Was Twin allein tun darf",
   "auto.lead": "Werkzeuge, die ohne Nachfrage laufen, lassen sich so einstellen, dass sie dich vorher fragen. Lesen ist immer frei, riskante Aktionen fragen immer. Nur du kannst das hier ändern: nichts, was Twin liest, kann es.",
   "auto.ask": "Vorher fragen",

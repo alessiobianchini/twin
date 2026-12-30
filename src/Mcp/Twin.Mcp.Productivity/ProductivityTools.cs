@@ -21,6 +21,8 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
     public const int MaxSentBodyChars = 20_000;
     private static readonly TimeSpan SentEmailsTimeout = TimeSpan.FromSeconds(90); // under the 100 seconds the Brain's HTTP client waits
     private const string DateFormat = "yyyy-MM-dd";
+    private static readonly string[] LocalTimeFormats = ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"];
+    private static readonly TimeSpan DefaultEventLength = TimeSpan.FromHours(1);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -53,6 +55,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
             .SelectMany(r => r.Items.Select(e => new
             {
                 account = r.Account.Name,
+                id = e.Id,
                 subject = e.Subject,
                 start = Local(e.Start),
                 end = Local(e.End),
@@ -61,7 +64,77 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
                 sortKey = e.Start,
             }))
             .OrderBy(e => e.sortKey)
-            .Select(e => new { e.account, e.subject, e.start, e.end, e.allDay, e.location }));
+            .Select(e => new { e.account, e.id, e.subject, e.start, e.end, e.allDay, e.location }));
+    }
+
+    [McpServerTool(Name = "create_event", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
+    [Description("Creates an event in the calendar of one linked Google account. It invites nobody. For tomorrow or a weekday, get the current date first.")]
+    public async Task<string> CreateEventAsync(
+        [Description("Title.")] string subject,
+        [Description("Start in the user's time zone, yyyy-MM-ddTHH:mm.")] string start,
+        [Description("End in the user's time zone, yyyy-MM-ddTHH:mm. Default: one hour after the start.")] string? end = null,
+        [Description("Place. Optional.")] string? location = null,
+        [Description("Account. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(subject))
+        {
+            throw new McpException("subject must not be empty.");
+        }
+
+        var startUtc = ParseLocalTime(start, nameof(start));
+        var endUtc = end is null ? startUtc + DefaultEventLength : ParseLocalTime(end, nameof(end));
+        RequireOrder(startUtc, endUtc);
+
+        var (target, writer) = await CalendarWriterAsync(account, cancellationToken);
+        await CallAsync(target, async () =>
+        {
+            await writer.CreateEventAsync(subject, startUtc, endUtc, location, cancellationToken);
+            return true;
+        });
+        return $"Event '{subject}' created in '{target.Name}': {Local(startUtc)} to {Local(endUtc)}.";
+    }
+
+    [McpServerTool(Name = "move_event", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = true)]
+    [Description("Moves an event of a linked Google account to another time. Get its id and title from list_events first.")]
+    public async Task<string> MoveEventAsync(
+        [Description("Event id, as returned by list_events.")] string id,
+        [Description("Current title, exactly as returned by list_events: the user sees it when asked to confirm.")] string subject,
+        [Description("New start in the user's time zone, yyyy-MM-ddTHH:mm.")] string start,
+        [Description("New end in the user's time zone, yyyy-MM-ddTHH:mm. Default: the event keeps its length.")] string? end = null,
+        [Description("Account. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var startUtc = ParseLocalTime(start, nameof(start));
+        DateTimeOffset? newEnd = end is null ? null : ParseLocalTime(end, nameof(end));
+
+        var (target, writer) = await CalendarWriterAsync(account, cancellationToken);
+        var current = await CallAsync(target, () => writer.GetEventAsync(id, cancellationToken));
+
+        // The user confirmed by reading the title, so it must belong to the event that moves.
+        if (!string.Equals(current.Subject.Trim(), subject.Trim(), StringComparison.Ordinal))
+        {
+            throw new McpException("The event with this id has another title, so nothing was moved. Call list_events again and use the id and title it returns.");
+        }
+
+        if (current.IsAllDay)
+        {
+            throw new McpException("This is an all-day event: the user must move it in the calendar app.");
+        }
+
+        if (current.HasOtherPeople)
+        {
+            throw new McpException("Other people are in this event, and moving it would reach them too: the user must move it in the calendar app.");
+        }
+
+        var endUtc = newEnd ?? startUtc + (current.End - current.Start);
+        RequireOrder(startUtc, endUtc);
+        await CallAsync(target, async () =>
+        {
+            await writer.MoveEventAsync(id, startUtc, endUtc, cancellationToken);
+            return true;
+        });
+        return $"Event '{subject}' moved in '{target.Name}': {Local(startUtc)} to {Local(endUtc)}.";
     }
 
     [McpServerTool(Name = "list_emails", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
@@ -208,6 +281,14 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         return [.. results];
     }
 
+    private async Task<(AccountInfo Account, ICalendarWriter Writer)> CalendarWriterAsync(string? account, CancellationToken cancellationToken)
+    {
+        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
+        return await registry.GetProviderAsync(target, cancellationToken) is ICalendarWriter writer
+            ? (target, writer)
+            : throw new McpException($"Twin can change only Google calendars for now: '{target.Name}' is a {target.Provider} account, whose calendar it can only read.");
+    }
+
     /// <summary>Runs one provider call; a refusal with a known cause reaches the model as a sentence it can pass on.</summary>
     private static async Task<T> CallAsync<T>(AccountInfo account, Func<Task<T>> call)
     {
@@ -233,6 +314,26 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         DateOnly.TryParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             ? date
             : throw new McpException($"{parameter} must be a date in the format {DateFormat}.");
+
+    private DateTimeOffset ParseLocalTime(string value, string parameter)
+    {
+        if (!DateTime.TryParseExact(value, LocalTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+        {
+            throw new McpException($"{parameter} must be a date and time in the user's time zone, like 2026-01-31T15:00.");
+        }
+
+        return _zone.IsInvalidTime(local)
+            ? throw new McpException($"{parameter} does not exist: the clocks go forward at that time.")
+            : new(TimeZoneInfo.ConvertTimeToUtc(local, _zone), TimeSpan.Zero);
+    }
+
+    private static void RequireOrder(DateTimeOffset start, DateTimeOffset end)
+    {
+        if (end <= start)
+        {
+            throw new McpException("end must be after start.");
+        }
+    }
 
     private static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Json);
 }
