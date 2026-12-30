@@ -31,7 +31,7 @@ public sealed class GoogleAccounts(
     private static readonly string[] Scopes =
     [
         GmailService.Scope.GmailReadonly,
-        GmailService.Scope.GmailSend,
+        GmailService.Scope.GmailCompose, // drafts and sending
         CalendarService.Scope.CalendarEvents,
         TasksService.Scope.Tasks,
     ];

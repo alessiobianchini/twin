@@ -274,6 +274,29 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         return $"Email sent from '{target.Name}' to {to}.";
     }
 
+    [McpServerTool(Name = "create_draft", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Saves a plain-text email as a draft in the mailbox of one linked Google account. Nothing is sent: the user finishes and sends it from Gmail.")]
+    public async Task<string> CreateDraftAsync(
+        [Description("Subject.")] string subject,
+        [Description("Plain-text body.")] string body,
+        [Description("Recipient email address. Optional.")] string? to = null,
+        [Description("Account. Required when several accounts are linked.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
+        if (await registry.GetProviderAsync(target, cancellationToken) is not IDraftWriter writer)
+        {
+            throw new McpException($"Twin can save drafts only in Google mailboxes for now: '{target.Name}' is a {target.Provider} account.");
+        }
+
+        await CallAsync(target, async () =>
+        {
+            await writer.CreateDraftAsync(to, subject, body, cancellationToken);
+            return true;
+        });
+        return $"Draft '{subject}' saved in '{target.Name}', not sent.";
+    }
+
     [McpServerTool(Name = "list_tasks", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Lists open tasks of the linked accounts.")]
     public async Task<string> ListTasksAsync(

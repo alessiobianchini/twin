@@ -32,6 +32,12 @@ public class GoogleMimeTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void A_message_without_a_recipient_has_no_to_header(string? to) =>
+        Assert.StartsWith("Subject: ", DecodeBase64Url(GoogleMime.BuildRawMessage(to, "s", "b")));
+
+    [Theory]
     [InlineData("a@example.com\r\nBcc: spy@example.com")]
     [InlineData("a@example.com\nBcc: spy@example.com")]
     public void Recipient_with_line_breaks_is_rejected(string to) =>

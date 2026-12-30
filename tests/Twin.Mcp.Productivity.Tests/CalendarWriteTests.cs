@@ -15,7 +15,7 @@ using Twin.Mcp.Productivity.Microsoft;
 
 namespace Twin.Mcp.Productivity.Tests;
 
-/// <summary>create_event, move_event and create_task through the real Google provider, over a fake HTTP server.</summary>
+/// <summary>create_event, move_event, create_task and create_draft through the real Google provider, over a fake HTTP server.</summary>
 public class CalendarWriteTests
 {
     private const string Dentist =
@@ -128,6 +128,31 @@ public class CalendarWriteTests
         Assert.Equal(HttpMethod.Post, method);
         Assert.Equal("Pay the bill", body!.Value.GetProperty("title").GetString());
         Assert.Equal("2026-12-31T00:00:00.000Z", body.Value.GetProperty("due").GetString());
+    }
+
+    [Fact]
+    public async Task A_draft_is_saved_and_nothing_is_sent()
+    {
+        var server = new FakeServer("""{"id":"d1"}""");
+
+        var reply = await Google(server).CreateDraftAsync("Lunch", "Thursday at one?", "jane@example.com");
+
+        var (method, path, body) = Assert.Single(server.Requests);
+        Assert.Equal((HttpMethod.Post, "/gmail/v1/users/me/drafts"), (method, path));
+        Assert.Equal(GoogleMime.BuildRawMessage("jane@example.com", "Lunch", "Thursday at one?"), body!.Value.GetProperty("message").GetProperty("raw").GetString());
+        Assert.Contains("not sent", reply);
+    }
+
+    [Fact]
+    public async Task A_microsoft_mailbox_takes_no_drafts_and_the_reason_is_told()
+    {
+        var server = new FakeServer();
+        var tools = Tools(new("work", "microsoft", "me@work.example"), new GraphProvider(new GraphServiceClient(new HttpClient(server))));
+
+        var error = await Assert.ThrowsAsync<McpException>(() => tools.CreateDraftAsync("Lunch", "Thursday?"));
+
+        Assert.Contains("only in Google mailboxes", error.Message);
+        Assert.Empty(server.Requests);
     }
 
     [Fact]

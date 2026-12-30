@@ -8,16 +8,16 @@ public static class GoogleMime
 {
     /// <summary>Plain-text UTF-8 message, base64url-encoded for <c>Message.Raw</c>.</summary>
     /// <exception cref="ArgumentException">The recipient contains a line break (header injection).</exception>
-    public static string BuildRawMessage(string to, string subject, string body)
+    public static string BuildRawMessage(string? to, string subject, string body)
     {
-        if (to.Contains('\r') || to.Contains('\n'))
+        if (to is not null && (to.Contains('\r') || to.Contains('\n')))
         {
             throw new ArgumentException("The recipient must not contain line breaks.", nameof(to));
         }
 
         // The subject is encoded as an RFC 2047 word, so line breaks in it cannot add headers.
         var mime = new StringBuilder()
-            .Append("To: ").Append(to).Append("\r\n")
+            .Append(string.IsNullOrWhiteSpace(to) ? "" : $"To: {to}\r\n")
             .Append("Subject: =?UTF-8?B?").Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(subject))).Append("?=\r\n")
             .Append("MIME-Version: 1.0\r\n")
             .Append("Content-Type: text/plain; charset=utf-8\r\n")

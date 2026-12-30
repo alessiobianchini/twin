@@ -10,7 +10,7 @@ namespace Twin.Mcp.Productivity.Google;
 
 /// <summary>Gmail, Google Calendar (primary calendar) and Google Tasks of one account.</summary>
 public sealed class GoogleProvider(GmailService gmail, CalendarService calendar, TasksService tasks, TimeZoneInfo timeZone)
-    : IProductivityProvider, ICalendarWriter
+    : IProductivityProvider, ICalendarWriter, IDraftWriter
 {
     private const string DefaultTaskList = "@default";
     private const int MaxPageSize = 100;
@@ -164,6 +164,9 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
 
     public Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken) =>
         gmail.Users.Messages.Send(new Message { Raw = GoogleMime.BuildRawMessage(to, subject, body) }, "me").ExecuteAsync(cancellationToken);
+
+    public Task CreateDraftAsync(string? to, string subject, string body, CancellationToken cancellationToken) =>
+        gmail.Users.Drafts.Create(new Draft { Message = new Message { Raw = GoogleMime.BuildRawMessage(to, subject, body) } }, "me").ExecuteAsync(cancellationToken);
 
     public async Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken)
     {

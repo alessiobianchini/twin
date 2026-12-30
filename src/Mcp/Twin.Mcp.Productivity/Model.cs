@@ -47,6 +47,12 @@ public interface ICalendarWriter
     Task MoveEventAsync(string id, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken);
 }
 
+/// <summary>A provider that can save a draft in the mailbox. Only Google for now.</summary>
+public interface IDraftWriter
+{
+    Task CreateDraftAsync(string? to, string subject, string body, CancellationToken cancellationToken);
+}
+
 public interface IAccountRegistry
 {
     Task<IReadOnlyList<AccountInfo>> ListAsync(CancellationToken cancellationToken);
