@@ -32,7 +32,7 @@ public sealed class GoogleAccounts(
     [
         GmailService.Scope.GmailReadonly,
         GmailService.Scope.GmailSend,
-        CalendarService.Scope.CalendarReadonly,
+        CalendarService.Scope.CalendarEvents,
         TasksService.Scope.Tasks,
     ];
 

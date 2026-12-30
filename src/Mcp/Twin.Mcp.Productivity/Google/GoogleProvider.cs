@@ -1,5 +1,6 @@
 using System.Globalization;
 using Google.Apis.Calendar.v3;
+using Google.Apis.Calendar.v3.Data;
 using Google.Apis.Gmail.v1;
 using Google.Apis.Gmail.v1.Data;
 using Google.Apis.Tasks.v1;
@@ -9,10 +10,11 @@ namespace Twin.Mcp.Productivity.Google;
 
 /// <summary>Gmail, Google Calendar (primary calendar) and Google Tasks of one account.</summary>
 public sealed class GoogleProvider(GmailService gmail, CalendarService calendar, TasksService tasks, TimeZoneInfo timeZone)
-    : IProductivityProvider
+    : IProductivityProvider, ICalendarWriter
 {
     private const string DefaultTaskList = "@default";
     private const int MaxPageSize = 100;
+    private const string Untitled = "(untitled)";
 
     public async Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken)
     {
@@ -25,12 +27,34 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
         var events = await request.ExecuteAsync(cancellationToken);
 
         return [.. (events.Items ?? []).Select(e => new CalendarEvent(
-            e.Summary ?? "(untitled)",
+            e.Id ?? "",
+            e.Summary ?? Untitled,
             ToUtc(e.Start),
             ToUtc(e.End),
             e.Start?.Date is not null,
             string.IsNullOrWhiteSpace(e.Location) ? null : e.Location))];
     }
+
+    public async Task<EventDetail> GetEventAsync(string id, CancellationToken cancellationToken)
+    {
+        var e = await calendar.Events.Get("primary", id).ExecuteAsync(cancellationToken);
+        return new EventDetail(
+            e.Id,
+            e.Summary ?? Untitled,
+            ToUtc(e.Start),
+            ToUtc(e.End),
+            e.Start?.Date is not null,
+            (e.Organizer is not null && e.Organizer.Self != true) || (e.Attendees?.Any(a => a.Self != true) ?? false));
+    }
+
+    public Task CreateEventAsync(string subject, DateTimeOffset startUtc, DateTimeOffset endUtc, string? location, CancellationToken cancellationToken) =>
+        calendar.Events.Insert(new Event { Summary = subject, Location = location, Start = At(startUtc), End = At(endUtc) }, "primary")
+            .ExecuteAsync(cancellationToken);
+
+    public Task MoveEventAsync(string id, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken) =>
+        calendar.Events.Patch(new Event { Start = At(startUtc), End = At(endUtc) }, "primary", id).ExecuteAsync(cancellationToken);
+
+    private static EventDateTime At(DateTimeOffset utc) => new() { DateTimeDateTimeOffset = utc };
 
     public async Task<IReadOnlyList<EmailSummary>> ListEmailsAsync(bool unreadOnly, int max, CancellationToken cancellationToken)
     {
@@ -143,7 +167,7 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
         new(task.Id, task.Title ?? "", listName,
             task.Due is { Length: >= 10 } due ? DateOnly.ParseExact(due[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture) : null);
 
-    private DateTimeOffset ToUtc(global::Google.Apis.Calendar.v3.Data.EventDateTime? value)
+    private DateTimeOffset ToUtc(EventDateTime? value)
     {
         if (value?.DateTimeDateTimeOffset is { } dateTime)
         {

@@ -205,6 +205,8 @@
   "action.title.restore_memory": "Restaurer ce souvenir ?",
   "action.title.remember": "Retenir ceci ?",
   "action.title.send_email": "Envoyer cet e-mail ?",
+  "action.title.create_event": "Créer cet événement ?",
+  "action.title.move_event": "Déplacer cet événement ?",
   "auto.title": "Ce que Twin peut faire seul",
   "auto.lead": "Les outils qui s'exécutent sans demander peuvent être réglés pour vous demander d'abord. La lecture est toujours libre et les actions risquées demandent toujours. Vous seul pouvez le changer ici : rien de ce que Twin lit ne le peut.",
   "auto.ask": "Me demander d'abord",

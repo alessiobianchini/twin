@@ -18,13 +18,14 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
         {
             request.QueryParameters.StartDateTime = fromUtc.UtcDateTime.ToString("o");
             request.QueryParameters.EndDateTime = toUtc.UtcDateTime.ToString("o");
-            request.QueryParameters.Select = ["subject", "start", "end", "isAllDay", "location"];
+            request.QueryParameters.Select = ["id", "subject", "start", "end", "isAllDay", "location"];
             request.QueryParameters.Orderby = ["start/dateTime"];
             request.QueryParameters.Top = 100;
             request.Headers.Add("Prefer", PreferUtc);
         }, cancellationToken);
 
         return [.. (page?.Value ?? []).Select(e => new CalendarEvent(
+            e.Id ?? "",
             e.Subject ?? "(untitled)",
             ParseUtc(e.Start),
             ParseUtc(e.End),

@@ -205,6 +205,8 @@
   "action.title.restore_memory": "Restore this memory?",
   "action.title.remember": "Remember this?",
   "action.title.send_email": "Send this email?",
+  "action.title.create_event": "Create this event?",
+  "action.title.move_event": "Move this event?",
   "auto.title": "What Twin may do on its own",
   "auto.lead": "Tools that run without asking can be set to ask you first. Reading is always free, and risky actions always ask. Only you can change this here: nothing Twin reads can.",
   "auto.ask": "Ask me first",

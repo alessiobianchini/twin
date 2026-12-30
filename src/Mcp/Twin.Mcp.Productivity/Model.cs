@@ -4,7 +4,10 @@ namespace Twin.Mcp.Productivity;
 /// <param name="Provider">"microsoft" (M1), "google" (next slice).</param>
 public sealed record AccountInfo(string Name, string Provider, string Username);
 
-public sealed record CalendarEvent(string Subject, DateTimeOffset Start, DateTimeOffset End, bool IsAllDay, string? Location);
+public sealed record CalendarEvent(string Id, string Subject, DateTimeOffset Start, DateTimeOffset End, bool IsAllDay, string? Location);
+
+/// <param name="HasOtherPeople">Someone else organises it or is invited: changing it would reach them too.</param>
+public sealed record EventDetail(string Id, string Subject, DateTimeOffset Start, DateTimeOffset End, bool IsAllDay, bool HasOtherPeople);
 
 public sealed record EmailSummary(string Id, string From, string Subject, DateTimeOffset ReceivedAt, bool IsRead, string Preview);
 
@@ -28,6 +31,14 @@ public interface IProductivityProvider
     Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken);
     Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken);
     Task<TaskItem> CreateTaskAsync(string title, DateOnly? due, CancellationToken cancellationToken);
+}
+
+/// <summary>A provider that can also change the calendar. Only Google for now. All times are UTC.</summary>
+public interface ICalendarWriter
+{
+    Task<EventDetail> GetEventAsync(string id, CancellationToken cancellationToken);
+    Task CreateEventAsync(string subject, DateTimeOffset startUtc, DateTimeOffset endUtc, string? location, CancellationToken cancellationToken);
+    Task MoveEventAsync(string id, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken);
 }
 
 public interface IAccountRegistry
