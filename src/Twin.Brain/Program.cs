@@ -332,6 +332,19 @@ api.MapGet("/status", async (TwinDbContext db, IOptions<TwinOptions> twin, IOpti
             await hub.ProbeAsync(server, c) is var n and > 0 ? $"{n} tools" : throw new InvalidOperationException("the server offers no tools"), limit, ct));
     }
 
+    if (mcp.Value.Servers.Count > 0)
+    {
+        // A server that is down is already told above: here only an expired sign-in counts, which the bot then reports once.
+        probes.Add(DependencyCheck.RunAsync("linked accounts", async c =>
+        {
+            var tool = (await hub.GetToolsAsync(c)).FirstOrDefault(t => t.Name == Twin.Brain.Accounts.AccountEndpoints.ListTool);
+            return tool is null ? "not checked"
+                : Twin.Brain.Accounts.AccountLinks.ExpiredProblem(await tool.ExecuteAsync(new Dictionary<string, System.Text.Json.JsonElement>(), c)) is { } problem
+                    ? throw new InvalidOperationException(problem)
+                    : "signed in";
+        }, limit, ct));
+    }
+
     if (!string.IsNullOrWhiteSpace(memory.Value.EmbeddingEndpoint))
     {
         probes.Add(DependencyCheck.RunAsync("embeddings", _ => health?.Healthy switch

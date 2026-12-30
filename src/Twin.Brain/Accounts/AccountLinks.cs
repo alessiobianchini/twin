@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Twin.Brain.Accounts;
@@ -33,6 +34,17 @@ public static partial class AccountLinks
         }
 
         return null;
+    }
+
+    /// <summary>What the Status check says when a sign-in expired, or null. Takes the answer of list_accounts.</summary>
+    public static string? ExpiredProblem(string accountsJson)
+    {
+        using var accounts = JsonDocument.Parse(accountsJson);
+        var expired = accounts.RootElement.EnumerateArray()
+            .Where(a => a.TryGetProperty("signInExpired", out var value) && value.ValueKind == JsonValueKind.True)
+            .Select(a => $"'{a.GetProperty("name").GetString()}'")
+            .ToList();
+        return expired.Count == 0 ? null : $"the sign-in of {string.Join(", ", expired)} expired: link it again (Status, Linked accounts)";
     }
 
     public static string CleanName(string? name)

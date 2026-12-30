@@ -22,6 +22,8 @@
   "accounts.title": "Account collegati",
   "accounts.lead": "Posta, calendario e attività degli account collegati qui sono a disposizione di Twin. Google si apre in una nuova scheda: accedi lì e torna qui.",
   "accounts.none": "Nessun account collegato.",
+  "accounts.expired": "accesso scaduto",
+  "accounts.relink": "Collega di nuovo",
   "accounts.name.ph": "Nome dell'account (es. gmail)",
   "accounts.google": "Collega un account Google",
   "accounts.opened": "L'accesso a Google è aperto in una nuova scheda. Quando hai finito torna qui: l'elenco si aggiorna da solo.",

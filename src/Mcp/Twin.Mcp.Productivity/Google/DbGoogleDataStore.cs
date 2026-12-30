@@ -8,7 +8,9 @@ namespace Twin.Mcp.Productivity.Google;
 /// <summary>Google OAuth tokens stored in Postgres, encrypted like the Microsoft token caches. Keys are account names.</summary>
 public sealed class DbGoogleDataStore(IServiceScopeFactory scopes, TokenProtector protector, TimeProvider time) : IDataStore
 {
-    private static string Key(string key) => $"{GoogleAccounts.ProviderName}:{key}";
+    public const string KeyPrefix = GoogleAccounts.ProviderName + ":";
+
+    private static string Key(string key) => KeyPrefix + key;
 
     public async Task StoreAsync<T>(string key, T value)
     {

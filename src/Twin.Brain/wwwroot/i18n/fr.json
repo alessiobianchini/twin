@@ -22,6 +22,8 @@
   "accounts.title": "Comptes liés",
   "accounts.lead": "Twin peut utiliser la messagerie, l'agenda et les tâches des comptes liés ici. Google s'ouvre dans un nouvel onglet : connectez-vous puis revenez.",
   "accounts.none": "Aucun compte lié pour l'instant.",
+  "accounts.expired": "connexion expirée",
+  "accounts.relink": "Associer à nouveau",
   "accounts.name.ph": "Nom du compte (ex. gmail)",
   "accounts.google": "Lier un compte Google",
   "accounts.opened": "La connexion Google est ouverte dans un nouvel onglet. Une fois terminé, revenez ici : la liste se met à jour toute seule.",

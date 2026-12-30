@@ -58,7 +58,7 @@ last 24 hours; a fact or a reminder Twin created on its own has an **Undo** butt
 Send your bot a message from a chat listed in `Telegram:AllowedChatIds` (others are ignored). `/new` (`/nuova`) starts a new
 conversation, `/brief` prepares the daily brief, `/reminders` (`/promemoria`) lists your next reminders with a cancel button, `/documents` (`/documenti`) your documents with a delete button, `/status` (`/stato`) which parts work, `/language en|it|es|fr|de` (`/lingua`) the language (shared with the desktop app), `/memories` (`/ricordi`) shows facts to review; Confirm/Cancel and
 Remember/Discard are buttons. The conversation survives a restart. Reminders arrive as messages and are re-sent if Telegram was down.
-With a local model the reply appears as it is written. If something stops working (model, embeddings, a tool, or the Brain itself) for
+With a local model the reply appears as it is written. If something stops working (model, embeddings, a tool, the sign-in of a Google account, or the Brain itself) for
 two minutes in a row the bot tells you once, and again when it is back. A `.md`, `.txt`, `.docx` or `.pdf` file you send becomes a document.
 
 ## Reminders

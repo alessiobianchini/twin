@@ -139,7 +139,7 @@ public sealed class GoogleAccounts(
         }
 
         var token = await _flow.Value.LoadTokenAsync(account.Name, cancellationToken)
-            ?? throw new McpException($"The Google account '{account.Name}' has no token: link it again.");
+            ?? throw new McpException(ProviderErrors.SignInExpired(account.Name));
         var initializer = Initializer(new UserCredential(_flow.Value, account.Name, token));
         var provider = new GoogleProvider(
             new GmailService(initializer),
