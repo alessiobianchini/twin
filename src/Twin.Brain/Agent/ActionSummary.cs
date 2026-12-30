@@ -27,10 +27,13 @@ public static class ActionSummary
             return text;
         }
 
+        // The accounts server moves an event only if this title belongs to the id: the title is what the user can check.
+        var skipId = tool == "move_event" && input.TryGetValue("subject", out var subject) && !string.IsNullOrWhiteSpace(Value(subject));
+
         var lines = new StringBuilder();
         foreach (var (key, value) in input)
         {
-            var shown = Value(value);
+            var shown = skipId && key == "id" ? "" : Value(value);
             if (shown.Length > 0)
             {
                 lines.Append(lines.Length > 0 ? "\n" : "").Append(key).Append(": ").Append(shown);

@@ -62,6 +62,13 @@ public sealed class BotText
     /// <summary>"Do you confirm {0}?" where {0} is the tool name.</summary>
     public required string ConfirmPrompt { get; init; }
 
+    /// <summary>The question for the actions that have one in plain words, by tool name.</summary>
+    public required IReadOnlyDictionary<string, string> ActionTitles { get; init; }
+
+    /// <summary>The first line of a confirmation.</summary>
+    public string ConfirmTitle(string tool) =>
+        ActionTitles.TryGetValue(tool, out var title) ? title : string.Format(CultureInfo.InvariantCulture, ConfirmPrompt, tool);
+
     public required string CandidateQuestion { get; init; }
 
     /// <summary>"From the source: {0}".</summary>
@@ -113,6 +120,18 @@ public sealed class BotText
         ConfirmButton = "✅ Confirm",
         CancelButton = "❌ Cancel",
         ConfirmPrompt = "Do you confirm {0}?",
+        ActionTitles = new Dictionary<string, string>
+        {
+            ["send_email"] = "Send this email?",
+            ["create_event"] = "Create this event?",
+            ["move_event"] = "Move this event?",
+            ["create_task"] = "Create this task?",
+            ["schedule_reminder"] = "Set this reminder?",
+            ["cancel_reminder"] = "Cancel this reminder?",
+            ["remember"] = "Remember this?",
+            ["forget"] = "Forget this memory?",
+            ["restore_memory"] = "Restore this memory?",
+        },
         CandidateQuestion = "Shall I remember this?",
         CandidateSource = "From the source: {0}",
         DigestTitle = "What I did on my own in the last 24 hours:",
@@ -165,6 +184,18 @@ public sealed class BotText
         ConfirmButton = "✅ Conferma",
         CancelButton = "❌ Annulla",
         ConfirmPrompt = "Confermi {0}?",
+        ActionTitles = new Dictionary<string, string>
+        {
+            ["send_email"] = "Inviare questa email?",
+            ["create_event"] = "Creare questo evento?",
+            ["move_event"] = "Spostare questo evento?",
+            ["create_task"] = "Creare questa attività?",
+            ["schedule_reminder"] = "Impostare questo promemoria?",
+            ["cancel_reminder"] = "Annullare questo promemoria?",
+            ["remember"] = "Ricordare questo?",
+            ["forget"] = "Dimenticare questo ricordo?",
+            ["restore_memory"] = "Ripristinare questo ricordo?",
+        },
         CandidateQuestion = "Ricordo questo?",
         CandidateSource = "Dalla fonte: {0}",
         DigestTitle = "Cosa ho fatto da solo nelle ultime 24 ore:",
@@ -217,6 +248,18 @@ public sealed class BotText
         ConfirmButton = "✅ Confirmar",
         CancelButton = "❌ Cancelar",
         ConfirmPrompt = "¿Confirmas {0}?",
+        ActionTitles = new Dictionary<string, string>
+        {
+            ["send_email"] = "¿Enviar este correo?",
+            ["create_event"] = "¿Crear este evento?",
+            ["move_event"] = "¿Mover este evento?",
+            ["create_task"] = "¿Crear esta tarea?",
+            ["schedule_reminder"] = "¿Programar este recordatorio?",
+            ["cancel_reminder"] = "¿Cancelar este recordatorio?",
+            ["remember"] = "¿Recordar esto?",
+            ["forget"] = "¿Olvidar este recuerdo?",
+            ["restore_memory"] = "¿Restaurar este recuerdo?",
+        },
         CandidateQuestion = "¿Lo recuerdo?",
         CandidateSource = "De la fuente: {0}",
         DigestTitle = "Lo que hice por mi cuenta en las últimas 24 horas:",
@@ -269,6 +312,18 @@ public sealed class BotText
         ConfirmButton = "✅ Confirmer",
         CancelButton = "❌ Annuler",
         ConfirmPrompt = "Confirmez-vous {0} ?",
+        ActionTitles = new Dictionary<string, string>
+        {
+            ["send_email"] = "Envoyer cet e-mail ?",
+            ["create_event"] = "Créer cet événement ?",
+            ["move_event"] = "Déplacer cet événement ?",
+            ["create_task"] = "Créer cette tâche ?",
+            ["schedule_reminder"] = "Programmer ce rappel ?",
+            ["cancel_reminder"] = "Annuler ce rappel ?",
+            ["remember"] = "Retenir ceci ?",
+            ["forget"] = "Oublier ce souvenir ?",
+            ["restore_memory"] = "Restaurer ce souvenir ?",
+        },
         CandidateQuestion = "Dois-je retenir ceci ?",
         CandidateSource = "De la source : {0}",
         DigestTitle = "Ce que j'ai fait seul au cours des dernières 24 heures :",
@@ -321,6 +376,18 @@ public sealed class BotText
         ConfirmButton = "✅ Bestätigen",
         CancelButton = "❌ Abbrechen",
         ConfirmPrompt = "Bestätigst du {0}?",
+        ActionTitles = new Dictionary<string, string>
+        {
+            ["send_email"] = "Diese E-Mail senden?",
+            ["create_event"] = "Diesen Termin erstellen?",
+            ["move_event"] = "Diesen Termin verschieben?",
+            ["create_task"] = "Diese Aufgabe erstellen?",
+            ["schedule_reminder"] = "Diese Erinnerung einrichten?",
+            ["cancel_reminder"] = "Diese Erinnerung abbrechen?",
+            ["remember"] = "Das merken?",
+            ["forget"] = "Diese Erinnerung vergessen?",
+            ["restore_memory"] = "Diese Erinnerung wiederherstellen?",
+        },
         CandidateQuestion = "Soll ich mir das merken?",
         CandidateSource = "Aus der Quelle: {0}",
         DigestTitle = "Was ich in den letzten 24 Stunden allein erledigt habe:",

@@ -147,7 +147,52 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
     {
         max = Math.Clamp(max, 1, MaxEmails);
         var results = await ForEachAccountAsync(account, (provider, ct) => provider.ListEmailsAsync(unreadOnly, max, ct), cancellationToken);
-        return Serialize(results
+        return EmailList(results, max);
+    }
+
+    [McpServerTool(Name = "search_emails", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
+    [Description("Searches the emails the user received, read or not, newest first. Give at least words or a sender.")]
+    public async Task<string> SearchEmailsAsync(
+        [Description("Words the email must contain. Plain words, no search operators.")] string? words = null,
+        [Description("Sender: part of the name or of the address.")] string? from = null,
+        [Description("First day, yyyy-MM-dd. Optional.")] string? since = null,
+        [Description("Last day (included), yyyy-MM-dd. Optional.")] string? until = null,
+        [Description("Maximum number of emails, 1-50. Default: 10.")] int max = 10,
+        [Description("Account name. Default: all accounts.")] string? account = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new EmailQuery(
+            PlainWords(words),
+            PlainWords(from),
+            since is null ? null : ParseDate(since, nameof(since)),
+            until is null ? null : ParseDate(until, nameof(until)));
+        if (query.Words.Count + query.From.Count == 0)
+        {
+            throw new McpException("Give at least words or a sender to search for.");
+        }
+
+        if (query.Until < query.Since)
+        {
+            throw new McpException("until must not be before since.");
+        }
+
+        max = Math.Clamp(max, 1, MaxEmails);
+        var results = await ForEachAccountAsync(account, (provider, ct) => provider.SearchEmailsAsync(query, max, ct), cancellationToken);
+        return EmailList(results, max);
+    }
+
+    /// <summary>
+    /// Splits into plain words for a mail search. Whatever could be a search operator is taken out (":", quotes, brackets, a leading
+    /// "-", capital OR/AND/NOT): the text may come from an email the model has read.
+    /// </summary>
+    private static IReadOnlyList<string> PlainWords(string? text) =>
+        [.. new string([.. (text ?? "").ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) || "@._-+'".Contains(c, StringComparison.Ordinal) ? c : ' ')])
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(word => word.TrimStart('-', '+'))
+            .Where(word => word.Any(char.IsLetterOrDigit))];
+
+    private string EmailList(IEnumerable<(AccountInfo Account, IReadOnlyList<EmailSummary> Items)> results, int max) =>
+        Serialize(results
             .SelectMany(r => r.Items.Select(m => (r.Account, Mail: m)))
             .OrderByDescending(x => x.Mail.ReceivedAt)
             .Take(max)
@@ -161,13 +206,12 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
                 isRead = x.Mail.IsRead,
                 preview = x.Mail.Preview,
             }));
-    }
 
     [McpServerTool(Name = "read_email", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Reads the full text of one email returned by list_emails.")]
+    [Description("Reads the full text of one email returned by list_emails or search_emails.")]
     public async Task<string> ReadEmailAsync(
-        [Description("Account name, as returned by list_emails.")] string account,
-        [Description("Email id, as returned by list_emails.")] string id,
+        [Description("Account name, as returned with the email.")] string account,
+        [Description("Email id, as returned by list_emails or search_emails.")] string id,
         CancellationToken cancellationToken = default)
     {
         var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);

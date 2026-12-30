@@ -515,7 +515,7 @@ public sealed class TelegramBotService(
                 ],
             ]);
             // The whole action is sent, in as many messages as it takes, with the buttons only under the last one: nothing is approved unseen.
-            var parts = TelegramProtocol.SplitMessage($"{string.Format(System.Globalization.CultureInfo.InvariantCulture, _text.ConfirmPrompt, action.Tool)}\n{(string.IsNullOrWhiteSpace(action.Summary) ? action.InputJson : action.Summary)}");
+            var parts = TelegramProtocol.SplitMessage($"{_text.ConfirmTitle(action.Tool)}\n{(string.IsNullOrWhiteSpace(action.Summary) ? action.InputJson : action.Summary)}");
             for (var i = 0; i < parts.Count; i++)
             {
                 await bot.SendMessage(chatId, parts[i], replyMarkup: i == parts.Count - 1 ? buttons : null, cancellationToken: cancellationToken);
