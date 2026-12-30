@@ -225,6 +225,7 @@
   "action.title.draft_reply": "Enregistrer cette réponse comme brouillon ?",
   "action.title.create_event": "Créer cet événement ?",
   "action.title.move_event": "Déplacer cet événement ?",
+  "action.title.cancel_event": "Supprimer cet événement ?",
   "action.title.create_task": "Créer cette tâche ?",
   "action.title.complete_task": "Changer l'état de cette tâche ?",
   "action.title.update_task": "Modifier cette tâche ?",

@@ -217,6 +217,34 @@ public class CalendarWriteTests
     }
 
     [Theory]
+    [InlineData("2026-12-22T15:00")]
+    [InlineData("2026-12-22T15:00:00+01:00")] // as list_events writes it
+    public async Task An_own_event_is_deleted(string start)
+    {
+        var server = new FakeServer(Dentist);
+
+        await Google(server).CancelEventAsync("e1", "Dentist", start);
+
+        Assert.Equal([HttpMethod.Get, HttpMethod.Delete], server.Requests.Select(r => r.Method));
+        Assert.Equal("/calendar/v3/calendars/primary/events/e1", server.Requests[1].Path);
+    }
+
+    [Theory]
+    [InlineData(Dentist, "Gym", "2026-12-22T15:00")]
+    [InlineData(Dentist, "Dentist", "2026-12-29T15:00")]
+    [InlineData(Dentist, "Dentist", "2026")]
+    [InlineData("""{"id":"e1","summary":"Dentist","start":{"dateTime":"2026-12-22T15:00:00+01:00"},"end":{"dateTime":"2026-12-22T16:00:00+01:00"},"organizer":{"email":"jane@example.com"}}""", "Dentist", "2026-12-22T15:00")]
+    public async Task Nothing_is_deleted_unless_it_is_the_event_the_user_read_and_nobody_elses(string answer, string subject, string start)
+    {
+        var server = new FakeServer(answer);
+
+        await Assert.ThrowsAsync<McpException>(() => Google(server).CancelEventAsync("e1", subject, start));
+
+        Assert.Equal(HttpMethod.Get, Assert.Single(server.Requests).Method);
+    }
+
+    [Theory]
+    [InlineData(nameof(ProductivityTools.CancelEventAsync))]
     [InlineData(nameof(ProductivityTools.CreateEventAsync))]
     [InlineData(nameof(ProductivityTools.MoveEventAsync))]
     public void Calendar_changes_always_need_confirmation(string method)

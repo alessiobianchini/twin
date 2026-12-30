@@ -225,6 +225,7 @@
   "action.title.draft_reply": "Salvare questa risposta come bozza?",
   "action.title.create_event": "Creare questo evento?",
   "action.title.move_event": "Spostare questo evento?",
+  "action.title.cancel_event": "Eliminare questo evento?",
   "action.title.create_task": "Creare questa attività?",
   "action.title.complete_task": "Cambiare lo stato di questa attività?",
   "action.title.update_task": "Modificare questa attività?",

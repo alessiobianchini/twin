@@ -60,6 +60,7 @@ public interface ICalendarWriter
 {
     Task<EventDetail> GetEventAsync(string id, CancellationToken cancellationToken);
     Task CreateEventAsync(string subject, DateTimeOffset startUtc, DateTimeOffset endUtc, string? location, CancellationToken cancellationToken);
+    Task CancelEventAsync(string id, CancellationToken cancellationToken);
     Task MoveEventAsync(string id, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken);
 }
 

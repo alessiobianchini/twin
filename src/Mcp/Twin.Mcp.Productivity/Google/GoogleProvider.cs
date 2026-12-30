@@ -52,6 +52,9 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
         calendar.Events.Insert(new Event { Summary = subject, Location = location, Start = At(startUtc), End = At(endUtc) }, "primary")
             .ExecuteAsync(cancellationToken);
 
+    public Task CancelEventAsync(string id, CancellationToken cancellationToken) =>
+        calendar.Events.Delete("primary", id).ExecuteAsync(cancellationToken);
+
     public Task MoveEventAsync(string id, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken) =>
         calendar.Events.Patch(new Event { Start = At(startUtc), End = At(endUtc) }, "primary", id).ExecuteAsync(cancellationToken);
 

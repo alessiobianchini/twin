@@ -225,6 +225,7 @@
   "action.title.draft_reply": "Save this reply as a draft?",
   "action.title.create_event": "Create this event?",
   "action.title.move_event": "Move this event?",
+  "action.title.cancel_event": "Delete this event?",
   "action.title.create_task": "Create this task?",
   "action.title.complete_task": "Change the state of this task?",
   "action.title.update_task": "Change this task?",
