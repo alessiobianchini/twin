@@ -87,7 +87,7 @@ public class SearchEmailsTests
     [InlineData("in:sent invoice", "in sent invoice")]
     [InlineData("-invoice OR \"secret plan\"", "invoice or secret plan")]
     [InlineData("{a b} (c) from:jane@example.com", "a b c from jane@example.com")]
-    [InlineData("perché l'ora", "perché l'ora")]
+    [InlineData("perchÃ© l'ora", "perchÃ© l'ora")]
     public async Task Search_operators_are_read_as_plain_words(string words, string expected)
     {
         var server = new FakeServer(_ => "{}");
