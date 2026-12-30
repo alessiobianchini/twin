@@ -50,7 +50,6 @@ else
 }
 builder.Services.AddSingleton<ToolPolicy>();
 builder.Services.AddSingleton<ITwinTool, GetCurrentTimeTool>();
-builder.Services.AddSingleton<ITwinTool, SendMessageTool>();
 builder.Services.AddOptions<McpOptions>().Bind(builder.Configuration.GetSection(McpOptions.Section));
 // No ServiceDefaults resilience on MCP calls: a retried tool call could send the same email twice.
 // RemoveAllResilienceHandlers is still marked experimental.
