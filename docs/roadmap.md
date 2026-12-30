@@ -33,13 +33,24 @@ These parts are built and covered by automated tests, but not yet fully proven w
 - Importing a profile page built with JavaScript, with the optional browser image
 - Importing sent mail from a real Microsoft mailbox
 
-**1.0 means** these are done and a second person has installed Twin from the docs alone.
+## Next: what is missing for 1.0
+
+From an audit of the code at the end of 2026, most important first. The [1.0 milestone](https://github.com/alessiobianchini/twin/milestones) has them all.
+
+- **Trust:** no tool that only pretends ([#42](https://github.com/alessiobianchini/twin/issues/42)), daily backups that watch themselves ([#43](https://github.com/alessiobianchini/twin/issues/43)), an activity page over the audit log ([#49](https://github.com/alessiobianchini/twin/issues/49)), code scanning ([#52](https://github.com/alessiobianchini/twin/issues/52)).
+- **Everyday use:** answer an email in its conversation ([#45](https://github.com/alessiobianchini/twin/issues/45)), complete and change tasks ([#46](https://github.com/alessiobianchini/twin/issues/46)), cancel events and write to Microsoft calendars ([#48](https://github.com/alessiobianchini/twin/issues/48)).
+- **Reliability:** long conversations with Claude ([#47](https://github.com/alessiobianchini/twin/issues/47)), services that hang ([#50](https://github.com/alessiobianchini/twin/issues/50)), a word when the morning brief is given up ([#53](https://github.com/alessiobianchini/twin/issues/53)).
+- **For other people:** a first release with images that can be pulled ([#44](https://github.com/alessiobianchini/twin/issues/44)), accessibility ([#51](https://github.com/alessiobianchini/twin/issues/51)).
+
+**1.0 means** both lists are done and a second person has installed Twin from the docs alone.
 
 ## Later
 
-- Voice: wake word, speech to text and text to speech
-- PC control and home automation through MCP servers
-- Long-running background jobs, and a dashboard for cost and latency
+- Search past conversations ([#54](https://github.com/alessiobianchini/twin/issues/54)) and read email attachments ([#55](https://github.com/alessiobianchini/twin/issues/55))
+- Voice messages ([#56](https://github.com/alessiobianchini/twin/issues/56)), images ([#57](https://github.com/alessiobianchini/twin/issues/57)) and web search ([#58](https://github.com/alessiobianchini/twin/issues/58)): each needs a choice about where the data goes
+- Usage, cost and response times ([#59](https://github.com/alessiobianchini/twin/issues/59))
+- Voice in the room, PC control and home automation through MCP servers: projects of their own, to define first
+- Long-running background jobs
 
 ## Not planned
 
