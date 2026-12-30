@@ -9,6 +9,7 @@
 html, body { height: 100%; margin: 0; }
 body { background: var(--void); color: var(--mist); font: 15px/1.5 var(--font); overflow: hidden; }
 [hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 button, input, select, textarea { font: inherit; color: inherit; }
 .mono { font-family: var(--mono); }
 
@@ -40,6 +41,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   transition: border-color .15s, box-shadow .15s; }
 .field:focus, textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(60,242,255,.15), 0 0 24px rgba(60,242,255,.12); }
 select.field { appearance: none; }
+::placeholder { color: var(--silver); opacity: 1; }
 .tall { min-height: 220px; resize: vertical; }
 .grow { flex: 1; min-width: 180px; }
 .check, .switch { display: inline-flex; align-items: center; gap: 8px; color: var(--silver); cursor: pointer; font-size: 13px; }
@@ -149,11 +151,16 @@ input.narrow { width: 7.5em; }
   .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 10px; }
   .rail { flex-direction: row; align-items: center; overflow-x: auto; padding: 8px; }
   .brand, .rail-foot { display: none; }
-  .nav span:not(.ico):not(.badge) { display: none; }
+  .rail { gap: 0; }
+  .nav span:not(.ico):not(.badge) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bar, .bar .row, .panel .row { flex-wrap: wrap; }
+  input[type=file] { max-width: 100%; }
+  .bar .small-select { flex: 1; min-width: 140px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 .composer textarea:focus { box-shadow: none; border: 0; }
+.composer:focus-within { border-color: var(--cyan); }
 input[type=file] { color: var(--silver); font-size: 13px; }
 input[type=file]::file-selector-button { margin-right: 10px; border: 1px solid var(--graphite); background: rgba(27,34,51,.7); color: var(--mist);
   border-radius: 10px; padding: 7px 14px; cursor: pointer; }

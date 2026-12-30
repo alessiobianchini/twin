@@ -298,7 +298,7 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
 
         await page.Locator("#doc-file").SetInputFilesAsync(new FilePayload { Name = "lease.pdf", MimeType = "application/pdf", Buffer = [1] });
 
-        await Assertions.Expect(page.GetByText("were not read: 2")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#toast").GetByText("were not read: 2")).ToBeVisibleAsync();
     });
 
     [E2EFact]
@@ -318,5 +318,100 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
         Assert.DoesNotContain(fixture.Brain.ApiKey, page.Url);
         Assert.DoesNotContain(fixture.Brain.ApiKey, fixture.Brain.Log);
         Assert.DoesNotContain(wrongKey, fixture.Brain.Log);
+    });
+
+    private static readonly string[] Views = ["chat", "review", "memory", "import", "persona", "activity", "status"];
+
+    /// <summary>What a screen reader or a keyboard user would miss in the visible part of the page: controls with no name of their own (a placeholder goes away) and no mark on the focused one.</summary>
+    private const string AccessibilityProblems = """
+        () => {
+          const problems = [];
+          const text = (el) => el.getAttribute('aria-hidden') === 'true' ? '' : [...el.childNodes].map((n) => n.nodeType === 3 ? n.data
+            : n.nodeType === 1 && getComputedStyle(n).display !== 'none' ? text(n) : '').join(' ').trim();
+          const mark = (el) => { const s = getComputedStyle(el); return [s.outlineStyle === 'none' ? '' : s.outline, s.boxShadow, s.borderColor].join('|'); };
+          for (const el of document.querySelectorAll('button, input, select, textarea, a[href]')) {
+            if (!el.checkVisibility() || el.disabled) continue;
+            const id = el.id || el.dataset.view || el.outerHTML.slice(0, 100);
+            const name = el.getAttribute('aria-label') || el.title || [...(el.labels || [])].map(text).join(' ') || (el.matches('button, a') ? text(el) : '');
+            if (!/[\p{L}\p{N}]/u.test(name)) problems.push('no name: ' + id);
+            document.activeElement.blur();
+            const box = el.closest('.composer') || el; const before = mark(el) + mark(box);
+            el.focus({ focusVisible: true });
+            if (mark(el) + mark(box) === before) problems.push('focus not visible: ' + id);
+          }
+          for (const el of document.querySelectorAll('button, input, select, textarea')) {
+            const r = el.getBoundingClientRect();
+            if (el.checkVisibility() && !el.closest('.rail') && r.right > innerWidth + 1) problems.push('outside the screen: ' + (el.id || el.outerHTML.slice(0, 100)));
+          }
+          return problems;
+        }
+        """;
+
+    [E2EFact]
+    public Task Every_control_has_a_name_and_a_visible_focus() => CheckAccessibilityAsync(1280);
+
+    [E2EFact]
+    public Task Every_control_has_a_name_and_a_visible_focus_on_a_phone() => CheckAccessibilityAsync(360);
+
+    private Task CheckAccessibilityAsync(int width) => RunAsync("accessible-" + width, async page =>
+    {
+        await page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce }); // no half-finished transitions
+        await page.SetViewportSizeAsync(width, 740);
+        await SignInAsync(page);
+        var problems = new List<string>();
+        foreach (var view in Views)
+        {
+            await page.Locator($"button.nav[data-view={view}]").ClickAsync();
+            await page.WaitForTimeoutAsync(500); // the lists of the view arrive
+            await Assertions.Expect(page.Locator("button.nav[aria-current=page]")).ToHaveAttributeAsync("data-view", view, new() { Timeout = 2_000 });
+            problems.AddRange((await page.EvaluateAsync<string[]>(AccessibilityProblems)).Select(p => view + ": " + p));
+        }
+
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    });
+
+    [E2EFact]
+    public Task A_reply_is_announced_once_when_it_is_complete_and_so_is_a_confirmation() => RunAsync("announced", async page =>
+    {
+        var turn = new
+        {
+            conversationId = Guid.NewGuid(), reply = "Shall I send it?",
+            pendingActions = new[] { new { id = Guid.NewGuid(), tool = "send_email", inputJson = "{}", summary = "to: marta@example.com" } },
+        };
+        await page.RouteAsync("**/api/chat/stream", route => route.FulfillAsync(new RouteFulfillOptions
+        {
+            ContentType = "text/event-stream",
+            Body = "event: text\ndata: {\"text\":\"Shall \"}\n\nevent: text\ndata: {\"text\":\"I\"}\n\nevent: done\ndata: " + System.Text.Json.JsonSerializer.Serialize(turn) + "\n\n",
+        }));
+        await SignInAsync(page);
+
+        await page.Locator("#input").FillAsync("Write to Marta");
+        await page.Locator("#input").PressAsync("Enter");
+
+        var said = page.Locator("#said");
+        await Assertions.Expect(said).ToContainTextAsync("Shall I send it?");
+        await Assertions.Expect(said).ToContainTextAsync("to: marta@example.com");
+        await Assertions.Expect(said).ToHaveAttributeAsync("role", "status");
+        Assert.Null(await page.Locator("#log").GetAttributeAsync("aria-live")); // it changes at every word
+    });
+
+    [E2EFact]
+    public Task The_keyboard_is_not_lost_when_the_chosen_button_goes_away() => RunAsync("focus-kept", async page =>
+    {
+        var facts = Enumerable.Range(1, 2).Select(i => new { id = Guid.NewGuid(), text = $"Fact {i}", sourceRef = "test" }).ToList();
+        await page.RouteAsync("**/api/memory/candidates?**", route => route.FulfillAsync(new RouteFulfillOptions { ContentType = "application/json", Body = System.Text.Json.JsonSerializer.Serialize(facts) }));
+        await page.RouteAsync("**/api/memory/candidates/*/reject", route => route.FulfillAsync(new RouteFulfillOptions { Status = 204 }));
+        await SignInAsync(page);
+        await page.Locator("button.nav[data-view=review]").ClickAsync();
+
+        await page.Locator("#candidates .btn.ghost").First.FocusAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(page.Locator("#candidates textarea")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator("#candidates .card")).ToBeFocusedAsync();
+
+        await page.Locator("#candidates .btn.ghost").FocusAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(page.Locator("#candidates textarea")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("#reload-review")).ToBeFocusedAsync();
     });
 }
