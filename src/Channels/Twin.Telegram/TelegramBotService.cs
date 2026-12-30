@@ -315,6 +315,8 @@ public sealed class TelegramBotService(
         using var scope = scopeFactory.CreateScope();
         var brain = scope.ServiceProvider.GetRequiredService<BrainClient>();
         var response = await brain.ChatAsync(new ChatRequest(null, prompt, Channel), cancellationToken);
+        // Before it is sent, not after: a message that fails half way must not bring a second brief.
+        await brain.SetBriefSentAsync(time.GetUtcNow(), cancellationToken);
         foreach (var chatId in chatIds)
         {
             await SendResponseAsync(chatId, response, cancellationToken);

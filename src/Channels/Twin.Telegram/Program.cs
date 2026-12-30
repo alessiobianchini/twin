@@ -1,7 +1,6 @@
 ﻿using Twin.Contracts;
 using Twin.Telegram;
 using Microsoft.Extensions.Options;
-using Quartz;
 using Telegram.Bot;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -37,22 +36,11 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<TelegramBotService
 builder.Services.AddHostedService<ReminderPoller>();
 builder.Services.AddHostedService<HealthPoller>();
 
-// Morning brief: an in-memory Quartz schedule is enough, the job has no state to persist.
 var brief = builder.Configuration.GetSection($"{TelegramOptions.Section}:MorningBrief").Get<MorningBriefOptions>() ?? new();
 if (brief.Enabled)
 {
-    var timeZone = TimeZoneInfo.FindSystemTimeZoneById(brief.TimeZone);
-    _ = MorningBrief.NextRun(brief.Cron, timeZone, DateTimeOffset.UtcNow); // fail at startup on an invalid expression
-    builder.Services.AddQuartz(quartz =>
-    {
-        var job = new JobKey("morning-brief");
-        quartz.AddJob<MorningBriefJob>(j => j.WithIdentity(job));
-        quartz.AddTrigger(trigger => trigger
-            .ForJob(job)
-            .WithIdentity("morning-brief")
-            .WithCronSchedule(brief.Cron, cron => cron.InTimeZone(timeZone)));
-    });
-    builder.Services.AddQuartzHostedService();
+    _ = MorningBrief.NextRun(brief.Cron, TimeZoneInfo.FindSystemTimeZoneById(brief.TimeZone), DateTimeOffset.UtcNow); // fail at startup on an invalid expression
+    builder.Services.AddHostedService<MorningBriefPoller>();
 }
 
 builder.Build().Run();

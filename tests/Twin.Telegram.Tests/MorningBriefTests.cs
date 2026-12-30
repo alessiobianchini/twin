@@ -45,6 +45,22 @@ public class MorningBriefTests
         Assert.Equal(new DateTimeOffset(2027, 3, 29, 5, 30, 0, TimeSpan.Zero), next);
     }
 
+    [Theory]
+    [InlineData("2026-12-30T07:29:00+01:00", null, false)] // Wednesday, before its time
+    [InlineData("2026-12-30T07:30:00+01:00", null, true)]
+    [InlineData("2026-12-30T09:10:00+01:00", "2026-12-29T07:30:20+01:00", true)] // the PC was turned on late
+    [InlineData("2026-12-30T09:10:00+01:00", "2026-12-30T07:30:20+01:00", false)] // sent today
+    [InlineData("2026-12-30T07:30:00+01:00", "2026-12-30T06:50:00+01:00", true)] // asked for with /brief before its time
+    [InlineData("2026-12-30T11:31:00+01:00", null, false)] // too late to be a morning brief
+    [InlineData("2027-01-02T08:00:00+01:00", null, false)] // Saturday
+    public void A_brief_is_due_from_its_time_until_it_is_sent_or_too_late(string now, string? lastSent, bool due) =>
+        Assert.Equal(due, MorningBrief.IsDue(DefaultCron, Rome, DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture),
+            lastSent is null ? null : DateTimeOffset.Parse(lastSent, System.Globalization.CultureInfo.InvariantCulture), TimeSpan.FromHours(4)));
+
+    [Fact]
+    public void Without_catch_up_the_check_once_a_minute_still_finds_the_time() =>
+        Assert.True(MorningBrief.IsDue(DefaultCron, Rome, new DateTimeOffset(2026, 12, 30, 6, 30, 58, TimeSpan.Zero), null, TimeSpan.Zero));
+
     [Fact]
     public void Invalid_cron_is_rejected() =>
         Assert.Throws<FormatException>(() => MorningBrief.NextRun("every morning", Rome, DateTimeOffset.UnixEpoch));
