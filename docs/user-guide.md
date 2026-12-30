@@ -29,6 +29,7 @@ are signed in; Revoke signs one out. The language picker (English, Italiano, Esp
 - "Forget" hides a fact for 30 days (restorable), then it is deleted. A newer fact can **supersede** an older one: the old one moves to history.
 - A fact that stops being true on a known day ("I am in Rome until Friday") can carry an end date: after it Twin no longer uses it, and the Memory screen says "expired". **History** on a fact shows the versions it replaced.
 - **Export (.md)** on the Memory screen saves every fact, with its date, source and end date, as one Markdown file you can keep or give to another tool.
+- **Search** above the chat finds past conversations by the words you or Twin wrote (all of them in one message, in any order) and opens the one you choose.
 - **Delete** above the chat removes the open conversation and its summary for good. Facts remembered from it stay: forget them on the Memory screen.
 - To install Twin as an app, use the browser's install button on the address bar (Chrome and Edge); the app only caches its own pages, never your data.
 - **Documents** (Status): add Markdown or text files and ask about them; answers cite `[document > section]`. Deleting a document removes it from recall.

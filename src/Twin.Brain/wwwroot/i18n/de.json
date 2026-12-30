@@ -79,6 +79,8 @@
   "chat.title": "Unterhaltung",
   "chat.history.aria": "Frühere Unterhaltungen",
   "chat.history.ph": "Verlauf…",
+  "chat.search": "In Unterhaltungen suchen…",
+  "chat.search.none": "Keine Unterhaltung enthält diese Wörter.",
   "chat.new": "Neu",
   "chat.delete": "Löschen",
   "chat.confirm_delete": "Diese Unterhaltung und ihre Zusammenfassung löschen? Das lässt sich nicht rückgängig machen. Gemerkte Fakten bleiben.",

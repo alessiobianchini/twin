@@ -79,6 +79,8 @@
   "chat.title": "Conversación",
   "chat.history.aria": "Conversaciones anteriores",
   "chat.history.ph": "Historial…",
+  "chat.search": "Buscar en las conversaciones…",
+  "chat.search.none": "Ninguna conversación contiene estas palabras.",
   "chat.new": "Nueva",
   "chat.delete": "Eliminar",
   "chat.confirm_delete": "¿Eliminar esta conversación y su resumen? No se puede deshacer. Los hechos recordados se mantienen.",
