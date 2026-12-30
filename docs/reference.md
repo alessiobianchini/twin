@@ -25,7 +25,7 @@ $env:TWIN_URL = "https://localhost:7083"   # the Brain's https endpoint shown in
 dotnet run --project src/Channels/Twin.Cli -- "what time is it?"
 ```
 
-Try `send Marco "I will be there in 10 minutes"`: `send_message` is a dangerous demo tool, so the CLI asks for confirmation before it "runs" (it sends nothing).
+Sending an email and creating or moving an event always ask for confirmation first; the CLI shows what will be done and waits for your answer.
 
 ## Telegram
 
