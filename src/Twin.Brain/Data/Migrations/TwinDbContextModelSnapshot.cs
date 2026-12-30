@@ -17,7 +17,7 @@ partial class TwinDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227111443_AddAutonomyAskFirst";
+    public override string LastMigrationId => "20261230145508_AddEarlierSummary";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -119,8 +119,14 @@ partial class TwinDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("EarlierSummary")
+                    .HasColumnType("text");
+
                 b.Property<bool>("HasUntrustedContent")
                     .HasColumnType("boolean");
+
+                b.Property<int>("SummarisedUpTo")
+                    .HasColumnType("integer");
 
                 b.HasKey("Id");
 

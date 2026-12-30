@@ -12,6 +12,12 @@ public sealed class Conversation
     /// <summary>True once any tool result in this conversation carried external content (email, web, documents).</summary>
     public bool HasUntrustedContent { get; set; }
 
+    /// <summary>What was said before <see cref="SummarisedUpTo"/>, written by the local model. Null: nothing usable, or nothing summarised yet.</summary>
+    public string? EarlierSummary { get; set; }
+
+    /// <summary>Sequence of the first message the models still get word for word. All messages stay stored.</summary>
+    public int SummarisedUpTo { get; set; }
+
     /// <summary>Records that a tool result was (or was not) external content. The flag only ever goes up.</summary>
     public void NoteToolResult(bool producedUntrustedContent) => HasUntrustedContent |= producedUntrustedContent;
 }

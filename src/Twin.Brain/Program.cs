@@ -168,6 +168,7 @@ if (builder.Configuration.GetSection(LocalModelOptions.Section).Get<LocalModelOp
     });
     builder.Services.AddSingleton<LocalChatFallback>();
     builder.Services.AddSingleton<FactExtractor>();
+    builder.Services.AddHostedService<Twin.Brain.Agent.EarlierMessagesService>(); // the older part of long conversations: local model only
     builder.Services.AddHostedService<Twin.Brain.Episodes.EpisodeService>(); // summaries of finished conversations: local model only
 
     // Explicit imports (ADR-0003): they exist only when there is a local model to run them on.
