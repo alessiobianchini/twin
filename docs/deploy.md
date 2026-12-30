@@ -89,6 +89,7 @@ powershell -File scripts/backup.ps1 -DailyAt 13:00 -CopyTo E:\twin-backups
 
 This registers the Windows task `Twin backup`; if the PC is off at that time, the backup is made when you are signed in again.
 Status shows when the last good backup was made and, after two days without one, reports a problem, which the Telegram bot sends too.
+When the second folder cannot be reached, for example a NAS that is off, the backup is still made in `backups/`, but it does not count as good.
 A backup made without the script is not seen there.
 
 Elsewhere, with compose: `docker compose exec -T postgres pg_dump -U postgres -Fc twindb > twindb.dump` and

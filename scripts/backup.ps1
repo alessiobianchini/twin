@@ -13,6 +13,7 @@
   is kept too; the others are deleted. 0 keeps all.
 .PARAMETER CopyTo
   A second folder, better on another disk, that gets a copy of each backup and is thinned out in the same way.
+  When it cannot be reached the backup is still made in -OutDir, but the script ends with an error.
 .PARAMETER WaitMinutes
   How long to wait for Postgres to start (default 0). The daily task uses it, because it may run right after sign-in.
 .PARAMETER DailyAt
@@ -28,9 +29,9 @@ $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutDir) { $OutDir = Join-Path $root 'backups' }
 function Fail($m) { Write-Host "error: $m" -ForegroundColor Red; exit 1 }
-if ($CopyTo -and -not (Test-Path -LiteralPath $CopyTo -PathType Container)) { Fail "the folder for the copies does not exist: $CopyTo" }
 
 if ($DailyAt) {
+  if ($CopyTo -and -not (Test-Path -LiteralPath $CopyTo -PathType Container)) { Fail "the folder for the copies does not exist: $CopyTo" }
   $time = [datetime]::MinValue
   if (-not [datetime]::TryParseExact($DailyAt, 'HH:mm', [cultureinfo]::InvariantCulture, 'None', [ref]$time)) { Fail '-DailyAt needs a time such as 13:00.' }
   function Quote($s) { "'" + $s.Replace("'", "''") + "'" }
@@ -86,7 +87,11 @@ foreach ($db in 'twindb', 'productivitydb') {
   & (Join-Path $PSScriptRoot 'prune-backups.ps1') -Folder $OutDir -Database $db -Keep $Keep
   if ($CopyTo) {
     try {
-      Copy-Item -LiteralPath $local -Destination $CopyTo -ErrorAction Stop
+      # A network folder can be away, or go away halfway: the backup above stands, and only a whole copy gets its name.
+      if (-not (Test-Path -LiteralPath $CopyTo -PathType Container)) { throw 'the folder cannot be reached.' }
+      $partial = Join-Path $CopyTo "$db.partial"
+      Copy-Item -LiteralPath $local -Destination $partial -Force -ErrorAction Stop
+      Move-Item -LiteralPath $partial -Destination (Join-Path $CopyTo "$db-$stamp.dump") -ErrorAction Stop
       & (Join-Path $PSScriptRoot 'prune-backups.ps1') -Folder $CopyTo -Database $db -Keep $Keep
     } catch { Write-Host "error: the copy of $db to $CopyTo failed: $($_.Exception.Message)" -ForegroundColor Red; $failed = $true }
   }
