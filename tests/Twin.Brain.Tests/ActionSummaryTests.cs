@@ -35,6 +35,23 @@ public class ActionSummaryTests
         Assert.Equal("to: marco@example.com\nsubject: Ciao\ncount: 2", text);
     }
 
+    // The accounts server moves an event only when the title belongs to the id, so the id adds nothing the user can check.
+    [Fact]
+    public async Task Moving_an_event_shows_its_title_and_not_its_id()
+    {
+        var text = await ActionSummary.DescribeAsync("move_event", Input(new { id = "njig24", subject = "Dentist", start = "2026-12-31T16:00" }), _ => Task.FromResult<string?>(null));
+
+        Assert.Equal("subject: Dentist\nstart: 2026-12-31T16:00", text);
+    }
+
+    [Fact]
+    public async Task Moving_an_event_without_a_title_keeps_the_id()
+    {
+        var text = await ActionSummary.DescribeAsync("move_event", Input(new { id = "njig24", subject = " " }), _ => Task.FromResult<string?>(null));
+
+        Assert.StartsWith("id: njig24", text);
+    }
+
     [Fact]
     public async Task Remembering_shows_the_fact_in_full_even_though_the_audit_log_hides_it()
     {

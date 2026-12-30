@@ -47,6 +47,24 @@ public class BotTextTests
                 Assert.Equal(Holes((string?)property.GetValue(BotText.English)), Holes((string?)property.GetValue(other)));
     }
 
+    [Fact]
+    public void A_confirmation_asks_in_plain_words_and_names_a_tool_it_does_not_know()
+    {
+        Assert.Equal("Creare questa attività?", BotText.For("it").ConfirmTitle("create_task"));
+        Assert.Equal("Do you confirm some_tool?", BotText.English.ConfirmTitle("some_tool"));
+    }
+
+    [Fact]
+    public void Every_language_has_the_same_action_titles()
+    {
+        foreach (var text in BotText.All)
+        {
+            Assert.Equal(BotText.English.ActionTitles.Keys, text.ActionTitles.Keys);
+            Assert.Equal(text.ActionTitles.Count, text.ActionTitles.Values.Distinct().Count());
+            Assert.All(text.ActionTitles.Values, title => Assert.EndsWith("?", title));
+        }
+    }
+
     [Theory]
     [InlineData("/new", true)]
     [InlineData("/nuova", true)]
