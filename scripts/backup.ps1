@@ -9,25 +9,57 @@
 .PARAMETER OutDir
   Where to write (default: backups/ next to the repository, which is git-ignored).
 .PARAMETER Keep
-  How many backups to keep per database (default 14); older ones are deleted. 0 keeps all.
+  How many of the newest backups to keep per database (default 14). The last one of each of the newest 14 days and 8 weeks
+  is kept too; the others are deleted. 0 keeps all.
+.PARAMETER CopyTo
+  A second folder, better on another disk, that gets a copy of each backup and is thinned out in the same way.
+.PARAMETER WaitMinutes
+  How long to wait for Postgres to start (default 0). The daily task uses it, because it may run right after sign-in.
+.PARAMETER DailyAt
+  Makes no backup now: registers the Windows task "Twin backup", which makes one every day at this time (for example 13:00),
+  or as soon as the PC is on again, with the -OutDir, -Keep and -CopyTo given here.
 .PARAMETER Container
   The Postgres container (default: twin-postgres, or the compose one).
 #>
 [CmdletBinding()]
-param([string]$OutDir, [int]$Keep = 14, [string]$Container)
+param([string]$OutDir, [int]$Keep = 14, [string]$Container, [string]$CopyTo, [int]$WaitMinutes = 0, [string]$DailyAt)
 
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutDir) { $OutDir = Join-Path $root 'backups' }
 function Fail($m) { Write-Host "error: $m" -ForegroundColor Red; exit 1 }
+if ($CopyTo -and -not (Test-Path -LiteralPath $CopyTo -PathType Container)) { Fail "the folder for the copies does not exist: $CopyTo" }
+
+if ($DailyAt) {
+  $time = [datetime]::MinValue
+  if (-not [datetime]::TryParseExact($DailyAt, 'HH:mm', [cultureinfo]::InvariantCulture, 'None', [ref]$time)) { Fail '-DailyAt needs a time such as 13:00.' }
+  function Quote($s) { "'" + $s.Replace("'", "''") + "'" }
+  $logs = Join-Path $root '.twin'
+  New-Item -ItemType Directory -Force $logs | Out-Null
+  $command = "& $(Quote $PSCommandPath) -WaitMinutes 10 -Keep $Keep -OutDir $(Quote ([IO.Path]::GetFullPath($OutDir)))"
+  if ($CopyTo) { $command += " -CopyTo $(Quote ([IO.Path]::GetFullPath($CopyTo)))" }
+  $command += " *> $(Quote (Join-Path $logs 'backup.log')); exit `$LASTEXITCODE"
+  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $root -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"$command`""
+  $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+  $task = Register-ScheduledTask -TaskName 'Twin backup' -Action $action -Trigger (New-ScheduledTaskTrigger -Daily -At $time) -Settings $settings -Description 'Daily backup of the databases of Twin.' -Force
+  if (-not $task) { Fail 'the task could not be registered.' }
+  Write-Host "Twin will be backed up every day at $DailyAt (task 'Twin backup', log in .twin\backup.log)."
+  exit 0
+}
 
 $rt = $null
 foreach ($candidate in 'docker', 'podman') { if (Get-Command $candidate -ErrorAction SilentlyContinue) { $rt = $candidate; break } }
 if (-not $rt) { Fail 'neither docker nor podman is installed.' }
-if (-not $Container) {
-  foreach ($name in 'twin-postgres', 'twin-postgres-1') {
-    if ((& $rt ps --filter "name=^$name$" --format '{{.Names}}') -eq $name) { $Container = $name; break }
+$deadline = (Get-Date).AddMinutes($WaitMinutes)
+while ($true) {
+  if (-not $Container) {
+    foreach ($name in 'twin-postgres', 'twin-postgres-1') {
+      if ((& $rt ps --filter "name=^$name$" --format '{{.Names}}') -eq $name) { $Container = $name; break }
+    }
   }
+  if ($Container) { & $rt exec $Container pg_isready -U postgres *> $null; if ($LASTEXITCODE -eq 0) { break } }
+  if ((Get-Date) -ge $deadline) { break }
+  Start-Sleep -Seconds 10
 }
 if (-not $Container) { Fail 'the Postgres container is not running (start Twin with scripts/up.ps1).' }
 
@@ -51,8 +83,19 @@ foreach ($db in 'twindb', 'productivitydb') {
   & $rt exec $Container rm -f $remote | Out-Null
   if (-not $readable -or -not (Test-Path $local) -or (Get-Item $local).Length -eq 0) { Write-Host "error: the dump of $db is unreadable or could not be copied" -ForegroundColor Red; $failed = $true; continue }
   Write-Host ("backup: {0} ({1:N0} KB)" -f $local, ((Get-Item $local).Length / 1KB))
-  if ($Keep -gt 0) {
-    Get-ChildItem $OutDir -Filter "$db-*.dump" | Sort-Object Name -Descending | Select-Object -Skip $Keep | Remove-Item -Force
+  & (Join-Path $PSScriptRoot 'prune-backups.ps1') -Folder $OutDir -Database $db -Keep $Keep
+  if ($CopyTo) {
+    try {
+      Copy-Item -LiteralPath $local -Destination $CopyTo -ErrorAction Stop
+      & (Join-Path $PSScriptRoot 'prune-backups.ps1') -Folder $CopyTo -Database $db -Keep $Keep
+    } catch { Write-Host "error: the copy of $db to $CopyTo failed: $($_.Exception.Message)" -ForegroundColor Red; $failed = $true }
   }
 }
 if ($failed) { exit 1 }
+
+# Status shows this and warns when it gets old. Fed through stdin: PowerShell 5.1 loses double quotes in arguments.
+$at = (Get-Date).ToUniversalTime().ToString('o', [cultureinfo]::InvariantCulture)
+$sql = "insert into ""AppSettings"" (""Key"", ""Value"") values ('last-backup', '$at') on conflict (""Key"") do update set ""Value"" = excluded.""Value"";"
+$sql | & $rt exec -i $Container psql -q -U postgres -d twindb -v ON_ERROR_STOP=1
+if ($LASTEXITCODE -ne 0) { Write-Host 'warning: the backup is good, but its time could not be saved for the Status page.' -ForegroundColor Yellow }
+exit 0
