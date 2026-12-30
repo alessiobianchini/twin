@@ -157,8 +157,8 @@ public sealed class GoogleProvider(GmailService gmail, CalendarService calendar,
         var created = await tasks.Tasks.Insert(new GoogleTask
         {
             Title = title,
-            // Google Tasks keeps only the date part of "due".
-            Due = due?.ToString("yyyy-MM-dd'T'00:00:00.000'Z'", CultureInfo.InvariantCulture),
+            // Google Tasks keeps only the date part of "due". DateOnly refuses any format with a time in it, so the time is added as text.
+            Due = due is { } day ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T00:00:00.000Z" : null,
         }, list.Id).ExecuteAsync(cancellationToken);
         return ToTaskItem(created, list.Title ?? "");
     }
