@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Twin.Brain.Data;
 
@@ -8,6 +9,36 @@ public sealed class AppSetting
 {
     public required string Key { get; set; }
     public required string Value { get; set; }
+
+    public static Task<string?> GetAsync(TwinDbContext db, string key, CancellationToken cancellationToken) =>
+        db.AppSettings.AsNoTracking().Where(s => s.Key == key).Select(s => s.Value).FirstOrDefaultAsync(cancellationToken);
+
+    public static async Task SetAsync(TwinDbContext db, string key, string value, CancellationToken cancellationToken)
+    {
+        var row = await db.AppSettings.FirstOrDefaultAsync(s => s.Key == key, cancellationToken);
+        if (row is null)
+        {
+            db.AppSettings.Add(new AppSetting { Key = key, Value = value });
+        }
+        else
+        {
+            row.Value = value;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+}
+
+/// <summary>When the last morning brief was sent, so that a restarted channel does not send it twice.</summary>
+public static class MorningBriefSetting
+{
+    public const string Key = "morning-brief-sent";
+
+    public static async Task<DateTimeOffset?> GetAsync(TwinDbContext db, CancellationToken cancellationToken) =>
+        DateTimeOffset.TryParse(await AppSetting.GetAsync(db, Key, cancellationToken), CultureInfo.InvariantCulture, out var sent) ? sent : null;
+
+    public static Task SetAsync(TwinDbContext db, DateTimeOffset sentAt, CancellationToken cancellationToken) =>
+        AppSetting.SetAsync(db, Key, sentAt.ToString("O", CultureInfo.InvariantCulture), cancellationToken);
 }
 
 /// <summary>The user's language: the UI and the Telegram bot follow it unless they were told otherwise.</summary>
@@ -26,22 +57,10 @@ public static class LanguageSetting
     }
 
     public static Task<string?> GetAsync(TwinDbContext db, CancellationToken cancellationToken) =>
-        db.AppSettings.AsNoTracking().Where(s => s.Key == Key).Select(s => s.Value).FirstOrDefaultAsync(cancellationToken);
+        AppSetting.GetAsync(db, Key, cancellationToken);
 
-    public static async Task SetAsync(TwinDbContext db, string language, CancellationToken cancellationToken)
-    {
-        var row = await db.AppSettings.FirstOrDefaultAsync(s => s.Key == Key, cancellationToken);
-        if (row is null)
-        {
-            db.AppSettings.Add(new AppSetting { Key = Key, Value = language });
-        }
-        else
-        {
-            row.Value = language;
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-    }
+    public static Task SetAsync(TwinDbContext db, string language, CancellationToken cancellationToken) =>
+        AppSetting.SetAsync(db, Key, language, cancellationToken);
 }
 
 /// <summary>The line that tells the model which language the user chose, as a default only: what the user writes still wins.</summary>
@@ -56,6 +75,8 @@ public static class ReplyLanguage
 }
 
 public sealed record LanguageBody(string? Language);
+
+public sealed record MorningBriefBody(DateTimeOffset? SentAt);
 
 public static class SettingsEndpoints
 {
@@ -76,6 +97,20 @@ public static class SettingsEndpoints
 
             await LanguageSetting.SetAsync(db, language, ct);
             return Results.Ok(new { language });
+        });
+
+        settings.MapGet("/morning-brief", async (TwinDbContext db, CancellationToken ct) =>
+            Results.Ok(new { sentAt = await MorningBriefSetting.GetAsync(db, ct) }));
+
+        settings.MapPut("/morning-brief", async (MorningBriefBody body, TwinDbContext db, CancellationToken ct) =>
+        {
+            if (body.SentAt is not { } sentAt)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["sentAt"] = ["Send a date and time."] });
+            }
+
+            await MorningBriefSetting.SetAsync(db, sentAt, ct);
+            return Results.NoContent();
         });
     }
 }

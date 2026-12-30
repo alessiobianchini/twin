@@ -122,6 +122,18 @@ public sealed class BrainClient(HttpClient http)
         return response.ReasonPhrase;
     }
 
+    /// <returns>When the last morning brief was sent, or null when none was.</returns>
+    public async Task<DateTimeOffset?> GetBriefSentAsync(CancellationToken cancellationToken) =>
+        (await http.GetFromJsonAsync<BriefSent>("/api/settings/morning-brief", cancellationToken))?.SentAt;
+
+    public async Task SetBriefSentAsync(DateTimeOffset sentAt, CancellationToken cancellationToken)
+    {
+        using var response = await http.PutAsJsonAsync("/api/settings/morning-brief", new BriefSent(sentAt), cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private sealed record BriefSent(DateTimeOffset? SentAt);
+
     /// <returns>The language the user chose (for example "it"), or null when none was chosen.</returns>
     public async Task<string?> GetLanguageAsync(CancellationToken cancellationToken)
     {

@@ -31,4 +31,19 @@ public class LanguageSettingTests
         Assert.Equal("en", await LanguageSetting.GetAsync(db, default));
         Assert.Equal(1, await db.AppSettings.CountAsync());
     }
+
+    [PostgresFact]
+    public async Task The_time_of_the_last_brief_is_stored_next_to_it()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var db = database.NewContext();
+        var sent = new DateTimeOffset(2026, 12, 30, 6, 30, 5, 120, TimeSpan.Zero);
+
+        Assert.Null(await MorningBriefSetting.GetAsync(db, default));
+        await LanguageSetting.SetAsync(db, "it", default);
+        await MorningBriefSetting.SetAsync(db, sent, default);
+
+        Assert.Equal(sent, await MorningBriefSetting.GetAsync(db, default));
+        Assert.Equal("it", await LanguageSetting.GetAsync(db, default));
+    }
 }
