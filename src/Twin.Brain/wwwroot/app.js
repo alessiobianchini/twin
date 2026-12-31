@@ -179,7 +179,7 @@ function show(view) {
   if (view === 'memory') { loadFacts(true); loadEpisodes(); }
   if (view === 'persona') { loadPersona(); loadTtestScores(); }
   if (view === 'activity') loadActivity();
-  if (view === 'status') { loadStatus(); loadDevices(); loadAccounts(); loadReminders(); loadDocuments(); loadAutonomy(); }
+  if (view === 'status') { loadStatus(); loadUsage(); loadDevices(); loadAccounts(); loadReminders(); loadDocuments(); loadAutonomy(); }
 }
 document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
 
@@ -723,6 +723,26 @@ async function loadStatus() {
     tile(t('status.alter'), s.personaEnabled ? t('status.alter.on', { version: s.personaVersion }) : t('common.off'), s.personaEnabled);
   } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
 }
+/* Tokens, estimated cost and reply times: one row for each period and model. */
+function usageTable(rows, period) {
+  const number = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 });
+  const money = new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+  const seconds = (ms) => (ms / 1000).toLocaleString(lang, { maximumFractionDigits: 1 }) + ' s';
+  const cost = (v) => v == null ? '–' : v > 0 && v < 0.01 ? '< ' + money.format(0.01) : money.format(v);
+  const row = (tag, cells) => h('tr', {}, ...cells.map((c) => h(tag, tag === 'th' ? { scope: 'col' } : {}, c)));
+  return h('div', { class: 'glass usage', tabindex: '0', role: 'region', 'aria-label': t('usage.title') }, h('table', {},
+    h('thead', {}, row('th', ['period', 'model', 'replies', 'in', 'out', 'cost', 'median', 'slowest'].map((k) => t('usage.' + k)))),
+    h('tbody', {}, ...rows.map((r) => row('td', [period(r.period), r.model, String(r.replies), number.format(r.inputTokens), number.format(r.outputTokens), cost(r.costUsd), seconds(r.medianMs), seconds(r.slowestMs)])))));
+}
+async function loadUsage() {
+  try {
+    const u = await api('/usage');
+    const date = (text, options) => new Date(text + 'T12:00:00').toLocaleDateString(lang, options);
+    $('usage-months').replaceChildren(u.months.length ? usageTable(u.months, (p) => date(p + '-01', { month: 'long', year: 'numeric' })) : h('p', { class: 'lead' }, t('usage.none')));
+    $('usage-more').hidden = !u.days.length;
+    $('usage-days').replaceChildren(u.days.length ? usageTable(u.days, (p) => date(p, { day: 'numeric', month: 'short' })) : '');
+  } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
+}
 async function loadDevices() {
   const box = $('devices'); box.replaceChildren();
   let r;
@@ -866,7 +886,7 @@ async function loadAutonomy() {
     if (!done.length) digest.append(h('p', { class: 'lead' }, t('auto.none')));
   } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
 }
-$('reload-status').addEventListener('click', () => { loadStatus(); loadDevices(); loadAccounts(); loadReminders(); loadDocuments(); loadAutonomy(); });
+$('reload-status').addEventListener('click', () => { loadStatus(); loadUsage(); loadDevices(); loadAccounts(); loadReminders(); loadDocuments(); loadAutonomy(); });
 
 /* ---------- activity: the audit log, read only ---------- */
 let activityNext = null;

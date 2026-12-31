@@ -29,7 +29,8 @@ public static class LocalAgentLoop
         int maxTokens,
         CancellationToken cancellationToken,
         Func<string, Task>? onText = null,
-        string noAnswerReply = "I have no answer to give you.")
+        string noAnswerReply = "I have no answer to give you.",
+        Action<UsageDetails>? onUsage = null)
     {
         List<ChatMessage> messages = [new(ChatRole.System, system), .. history];
         var options = new ChatOptions
@@ -45,6 +46,7 @@ public static class LocalAgentLoop
             var response = onText is null
                 ? await chat.GetResponseAsync(messages, options, cancellationToken)
                 : await StreamAsync(chat, messages, options, onText, cancellationToken);
+            onUsage?.Invoke(response.Usage ?? new UsageDetails());
             var calls = response.Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().ToList();
             var text = response.Text.Trim();
 

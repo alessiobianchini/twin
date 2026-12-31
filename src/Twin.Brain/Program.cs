@@ -323,6 +323,9 @@ Twin.Brain.Episodes.EpisodeEndpoints.Map(api);
 Twin.Brain.Autonomy.AutonomyEndpoints.Map(api);
 CandidateEndpoints.Map(api);
 
+api.MapGet("/usage", async (TwinDbContext db, IOptions<TwinOptions> twin, TimeProvider time, CancellationToken ct) =>
+    Results.Ok(await Twin.Brain.Usage.UsageSummary.LoadAsync(db, TimeZoneInfo.FindSystemTimeZoneById(twin.Value.TimeZone), time.GetUtcNow(), ct)));
+
 api.MapGet("/status", async (TwinDbContext db, IOptions<TwinOptions> twin, IOptions<LocalModelOptions> local, IOptions<MemoryOptions> memory, IOptions<McpOptions> mcp, McpToolHub hub, IHttpClientFactory http, IServiceProvider services, ModelFailureStreak failures, Twin.Brain.Reminders.ChannelPresence channels, CancellationToken ct) =>
 {
     var health = services.GetService<EmbeddingHealth>();

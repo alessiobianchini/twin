@@ -169,6 +169,8 @@ public sealed class LocalChatFallback(IChatClient chat, IOptions<LocalModelOptio
         say you cannot do it right now and that you will be able to when the main model is back. Never pretend an action was done.
         """;
 
+    public string Model => options.Value.Model;
+
     public int MaxHistoryMessages => options.Value.MaxHistoryMessages;
 
     public int TurnTimeoutSeconds => options.Value.TurnTimeoutSeconds;

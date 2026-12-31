@@ -339,13 +339,29 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
         await page.Locator("#input").FillAsync("What is this?");
         await page.Locator("#input").PressAsync("Enter");
 
-        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync(StubModelServer.Reply);
+        await Assertions.Expect(page.Locator(".msg.twin .corr")).ToBeVisibleAsync(); // the answer is complete, not only being written
         await Assertions.Expect(page.Locator(".msg.me img")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#picture")).ToBeHiddenAsync();
         Assert.Contains("data:image/jpeg;base64,", fixture.Model.LastChatWithPicture);
 
         await page.ReloadAsync();
         await Assertions.Expect(page.Locator(".msg.me")).ToHaveTextAsync("🖼 What is this?");
+    });
+
+    [E2EFact]
+    public Task Status_shows_what_the_replies_took() => RunAsync("usage", async page =>
+    {
+        await SignInAsync(page);
+        await page.Locator("#input").FillAsync("Count this");
+        await page.Locator("#input").PressAsync("Enter");
+        await Assertions.Expect(page.Locator(".msg.twin .corr")).ToBeVisibleAsync(); // the answer is complete, not only being written
+        await page.Locator("button.nav[data-view=status]").ClickAsync();
+
+        var row = page.Locator("#usage-months tbody tr").First;
+        await Assertions.Expect(row).ToContainTextAsync(DateTime.Now.Year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await Assertions.Expect(row).ToContainTextAsync(" s");
+        await page.Locator("#usage-more summary").ClickAsync();
+        await Assertions.Expect(page.Locator("#usage-days tbody tr").First).ToBeVisibleAsync();
     });
 
     private static readonly string[] Views = ["chat", "review", "memory", "import", "persona", "activity", "status"];

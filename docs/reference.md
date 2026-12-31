@@ -304,6 +304,11 @@ Facts proposed by an extractor or an import ([ADR-0003](adr/0003-memory-import.m
 
 Importing pasted text or Markdown: `POST /api/memory/import-jobs` with `{"text": "...", "label": "bio"}` (up to 200,000 characters; needs `Twin:LocalModel:Provider`, otherwise 409 because the text never goes to the cloud). For a chat export send the file content as `text` with `"kind": "claude" | "chatgpt" | "telegram"` (Telegram also needs `"me": "<your name in the export>"`, up to 20 MB): only your own messages are read, never the assistant's or other people's. Only the first 200 pieces (about 240,000 characters) of what you wrote are analysed. The local model reads it in pieces, in the background, and proposes facts to the queue above; `GET /api/memory/import-jobs/{id}` shows progress (it is kept in memory, and an import does not resume after a Brain restart). The raw text is not stored. Mail you sent is imported separately, see below.
 
+## Usage and reply times
+
+Every answered turn stores the model, its tokens, how long it took and, for Claude, an estimated cost: no text and no link to the conversation. Status shows them by month and by day.
+The cost uses Claude's list prices as they were when the turn ran (`src/Twin.Brain/Usage/ModelPrices.cs`; a model that is not in the list has tokens and no cost), without discounts or taxes: the invoice is in the Claude Console. Turns that failed, answers of the local model in place of Claude, and background work on the local model (fact extraction, notes, summaries) are not counted.
+
 ## API
 
 All routes need the `X-Twin-Key` header.
@@ -311,6 +316,7 @@ All routes need the `X-Twin-Key` header.
 | Route | Body | Does |
 |---|---|---|
 | `POST /api/chat` | `{ conversationId?, message, channel, image? }` (`image`: a JPEG, PNG or WebP in base64) | Runs one turn; returns the reply and any actions awaiting confirmation |
+| `GET /api/usage` | — | Replies, tokens, estimated cost, median and slowest time per model: the last 6 months and the last 14 days |
 | `POST /api/actions/{id}/confirm` | — | Runs the pending action, then Twin reports back |
 | `POST /api/actions/{id}/reject` | — | Drops the pending action, then Twin reports back |
 

@@ -147,6 +147,14 @@ input.narrow { width: 7.5em; }
 .tile .k { font: 600 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--silver); }
 .tile .v { margin-top: 6px; font-size: 17px; overflow-wrap: anywhere; }
 .tile .v.ok { color: var(--cyan); } .tile .v.off { color: var(--silver); }
+.usage { overflow-x: auto; padding: 6px 14px; }
+.usage:focus-visible { outline: 2px solid var(--cyan); }
+.usage table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+.usage th { font: 600 11px var(--mono); letter-spacing: .08em; color: var(--silver); }
+.usage th, .usage td { padding: 8px 14px 8px 0; text-align: right; }
+.usage th:nth-child(-n+2), .usage td:nth-child(-n+2) { text-align: left; }
+#usage-more { margin-top: 12px; }
+#usage-more summary { cursor: pointer; color: var(--silver); margin-bottom: 8px; }
 .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 99px; z-index: 9;
   background: rgba(14,19,32,.95); border: 1px solid rgba(60,242,255,.4); box-shadow: 0 0 30px rgba(60,242,255,.2); font-size: 14px; }
 .toast.bad { border-color: rgba(255,107,134,.6); box-shadow: 0 0 30px rgba(255,107,134,.2); }

@@ -47,7 +47,6 @@ From an audit of the code at the end of 2026, most important first. The [1.0 mil
 
 - Search past conversations ([#54](https://github.com/alessiobianchini/twin/issues/54)) and read email attachments ([#55](https://github.com/alessiobianchini/twin/issues/55))
 - Voice messages ([#56](https://github.com/alessiobianchini/twin/issues/56)) and web search ([#58](https://github.com/alessiobianchini/twin/issues/58)): each needs a choice about where the data goes
-- Usage, cost and response times ([#59](https://github.com/alessiobianchini/twin/issues/59))
 - Voice in the room, PC control and home automation through MCP servers: projects of their own, to define first
 - Long-running background jobs
 

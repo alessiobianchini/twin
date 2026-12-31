@@ -314,6 +314,10 @@ public class ClaudeStreamingTests
         var after = await SayAsync(first.ConversationId, "Hello", null);
 
         Assert.Equal("A letter.", first.Reply);
+        await using var check = database.NewContext();
+        var counted = check.TurnUsages.ToList(); // the refused one took no tokens
+        Assert.Equal(2, counted.Count);
+        Assert.All(counted, u => Assert.Equal(("claude-opus-5-5", 3L, 5L, 0.000112m), (u.Model, u.InputTokens, u.OutputTokens, u.CostUsd)));
         Assert.Contains("\"data\":\"" + Convert.ToBase64String(png) + "\"", claude.Requests[0]);
         Assert.Contains("\"media_type\":\"image/png\"", claude.Requests[0]);
         Assert.Equal(TurnText.For(null).NoPictures, refused.Reply);
