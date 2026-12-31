@@ -72,7 +72,7 @@ public sealed class DocumentStore(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Could not embed document {Name}", name);
+            logger.LogWarning(ex, "Could not embed a document of {Chars} characters", text.Length);
             throw new DocumentLimitException("The embedding service is not available: try again later.");
         }
 

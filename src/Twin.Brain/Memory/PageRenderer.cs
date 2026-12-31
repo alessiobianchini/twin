@@ -199,7 +199,7 @@ public sealed class ChromiumRenderer(Microsoft.Extensions.Options.IOptions<Brows
                     throw;
                 }
 
-                logger.LogWarning("The browser did not finish rendering {Host} in time.", page.Host);
+                logger.LogWarning("The browser did not finish rendering a page in time.");
                 return null;
             }
             finally
