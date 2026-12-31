@@ -1,0 +1,9 @@
+# Settings of the optional search server (docs/reference.md, "Web search"). Only Twin talks to it.
+use_default_settings: true
+general:
+  instance_name: twin
+search:
+  formats: [html, json] # Twin reads json, which is off by default
+server:
+  limiter: false # against strangers; nobody else can reach this server
+  image_proxy: false

@@ -76,6 +76,10 @@ Or speak to the bot: it writes down what it heard after 🎤, so a mistake is vi
 In the desktop app use the picture button next to the message box, or paste a screenshot, then ask: "when is this due?", "what does this error mean?". You can go on asking about the same picture for an hour.
 After that Twin has forgotten it and asks for it again. The model you use must be able to see images; if it cannot, Twin says so.
 
+## Web search
+
+When it is [set up](reference.md#web-search), ask about something current: "what time does the museum close on Sunday?", "is there news about...?". Twin gives the address of the pages it used: open them when the answer matters, because it reads only the extracts of the search engines.
+
 ## Reminders
 
 Ask in plain words ("remind me tomorrow at 9 to call the dentist", "every Monday..."). Status lists the upcoming ones with Cancel;
@@ -86,6 +90,7 @@ cancelling a repeating one stops the whole series. They appear as a desktop noti
 - **To Claude** (only when configured): your messages, the recalled facts and persona lines marked for the cloud, and tool results.
   Pictures too. With `Twin:Provider=Local` nothing goes to Claude.
 - **Voice messages** are written down on the machine where Twin runs. The audio goes to no other service than Telegram, which carries what you send to the bot, and is not saved; the text is.
+- **Web search** (only when set up): the words Twin searches go to public search engines. It is told to leave private details out; you can check every search in Activity.
 - **Pictures** are never saved: the last one of a conversation stays in memory for an hour.
 - **Never to the cloud**: fact extraction, imports, conversation summaries and the Twin test run on the local model only.
 - **Embeddings** go to `Memory:EmbeddingEndpoint`; the Brain refuses to start if it is not on this machine unless you allow it.

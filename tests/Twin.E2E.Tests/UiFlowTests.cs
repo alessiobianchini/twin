@@ -381,6 +381,26 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
     });
 
     [E2EFact]
+    public Task The_pages_named_in_an_answer_can_be_opened() => RunAsync("links", async page =>
+    {
+        var reply = "Open until 19 (https://museum.example/hours?day=sun). See also **http://city.example/a_(b)**, not javascript:alert(1) or <b>this</b>.";
+        await page.RouteAsync("**/api/chat/stream", route => route.FulfillAsync(new RouteFulfillOptions
+        {
+            ContentType = "text/event-stream",
+            Body = "event: done\ndata: " + System.Text.Json.JsonSerializer.Serialize(new { conversationId = Guid.NewGuid(), reply, pendingActions = Array.Empty<object>() }) + "\n\n",
+        }));
+        await SignInAsync(page);
+        await page.Locator("#input").FillAsync("Museum hours?");
+        await page.Locator("#input").PressAsync("Enter");
+
+        var links = page.Locator(".msg.twin a");
+        await Assertions.Expect(links).ToHaveCountAsync(2);
+        await Assertions.Expect(links.First).ToHaveAttributeAsync("href", "https://museum.example/hours?day=sun");
+        await Assertions.Expect(links.First).ToHaveAttributeAsync("rel", "noopener noreferrer");
+        await Assertions.Expect(page.Locator(".msg.twin").First).ToContainTextAsync(reply); // nothing is lost, and tags stay text
+    });
+
+    [E2EFact]
     public Task Status_shows_what_the_replies_took() => RunAsync("usage", async page =>
     {
         await SignInAsync(page);

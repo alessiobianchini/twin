@@ -59,7 +59,7 @@ if ($rt) {
     $running = & $rt compose ps -q 2>$null
     if ($running) { & $rt compose down; Write-Host 'Stopped the compose services.' }
   }
-  foreach ($name in 'twin-telegram', 'twin-brain', 'twin-productivity', 'twin-postgres') {
+  foreach ($name in 'twin-telegram', 'twin-brain', 'twin-productivity', 'twin-searxng', 'twin-postgres') {
     & $rt container inspect $name *> $null
     if ($LASTEXITCODE -eq 0) { & $rt rm -f $name | Out-Null; Write-Host "Removed container $name." }
   }
