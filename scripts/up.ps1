@@ -198,6 +198,11 @@ if (Setting 'TELEGRAM_BOT_TOKEN') {
   } else {
     New-Item -ItemType Directory -Force $stateDir | Out-Null
     $env:services__brain__http__0 = 'http://127.0.0.1:8080'
+    # Voice messages: programs on this machine, so only for the native bot.
+    $telegram['Voice__WhisperPath'] = Setting 'TWIN_VOICE_WHISPER'
+    $telegram['Voice__ModelPath'] = Setting 'TWIN_VOICE_MODEL'
+    $telegram['Voice__FfmpegPath'] = Setting 'TWIN_VOICE_FFMPEG' 'ffmpeg'
+    $telegram['Voice__Language'] = Setting 'TWIN_VOICE_LANGUAGE'
     foreach ($k in $telegram.Keys) { Set-Item -Path "Env:$k" -Value $telegram[$k] }
     $env:Telegram__HeartbeatFile = Join-Path $stateDir 'telegram.heartbeat'
     Start-Native 'telegram' 'src/Channels/Twin.Telegram' "-HeartbeatFile `"$($env:Telegram__HeartbeatFile)`""

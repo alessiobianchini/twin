@@ -16,6 +16,8 @@ public sealed class TelegramBotService(
     ITelegramBotClient bot,
     IServiceScopeFactory scopeFactory,
     IOptions<TelegramOptions> options,
+    IOptions<VoiceOptions> voice,
+    ISpeechToText speech,
     TimeProvider time,
     ILogger<TelegramBotService> logger) : BackgroundService
 {
@@ -137,11 +139,14 @@ public sealed class TelegramBotService(
             return;
         }
 
+        if (message.Voice is { } recording)
+        {
+            await HandleVoiceAsync(chatId, recording, forwarded: message.ForwardOrigin is not null, cancellationToken);
+            return;
+        }
+
         switch (message.Text?.Trim())
         {
-            case null when message.Voice is not null:
-                await bot.SendMessage(chatId, _text.VoiceNotYet, cancellationToken: cancellationToken);
-                return;
             case null or "":
                 await bot.SendMessage(chatId, _text.TextOnly, cancellationToken: cancellationToken);
                 return;
@@ -186,6 +191,44 @@ public sealed class TelegramBotService(
         }
 
         await AskAsync(chatId, message.Text!, picture: null, cancellationToken);
+    }
+
+    /// <summary>Writes down a voice message, shows the text so a mistake is visible, then answers it like a typed one.</summary>
+    private async Task HandleVoiceAsync(long chatId, Voice recording, bool forwarded, CancellationToken cancellationToken)
+    {
+        var settings = voice.Value;
+        if (!settings.Enabled || recording.Duration > settings.MaxSeconds)
+        {
+            await bot.SendMessage(chatId, settings.Enabled ? string.Format(_text.VoiceTooLong, settings.MaxSeconds / 60) : _text.VoiceOff, cancellationToken: cancellationToken);
+            return;
+        }
+
+        var info = await bot.GetFile(recording.FileId, cancellationToken);
+        using var audio = new MemoryStream();
+        await bot.DownloadFile(info.FilePath!, audio, cancellationToken);
+        var language = string.IsNullOrWhiteSpace(settings.Language) ? _text.Culture.TwoLetterISOLanguageName : settings.Language;
+        var said = await TypingKeepAlive.WhileAsync(
+            ct => bot.SendChatAction(chatId, ChatAction.Typing, cancellationToken: ct), TimeSpan.FromSeconds(4),
+            () => speech.TranscribeAsync(audio.ToArray(), language, cancellationToken), cancellationToken);
+        if (said.Length == 0)
+        {
+            await bot.SendMessage(chatId, _text.VoiceNotHeard, cancellationToken: cancellationToken);
+            return;
+        }
+
+        foreach (var part in TelegramProtocol.SplitMessage("🎤 " + said))
+        {
+            await bot.SendMessage(chatId, part, cancellationToken: cancellationToken);
+        }
+
+        if (forwarded)
+        {
+            // Someone else's words are not the user's instructions.
+            await bot.SendMessage(chatId, _text.VoiceForwarded, cancellationToken: cancellationToken);
+            return;
+        }
+
+        await AskAsync(chatId, said, picture: null, cancellationToken);
     }
 
     /// <summary>Asks Twin in the chat's conversation, with a picture or without, and shows the answer as it is written.</summary>

@@ -27,7 +27,7 @@ public class PollerTimeoutTests
     {
         var scopes = new TimingOutScopes();
         var options = Options.Create(new TelegramOptions { AllowedChatIds = "1" });
-        var bot = new TelegramBotService(new TelegramBotClient("1:invented"), scopes, options, TimeProvider.System, NullLogger<TelegramBotService>.Instance);
+        var bot = new TelegramBotService(new TelegramBotClient("1:invented"), scopes, options, Options.Create(new VoiceOptions()), new WhisperSpeechToText(Options.Create(new VoiceOptions())), TimeProvider.System, NullLogger<TelegramBotService>.Instance);
         using BackgroundService poller = name == "health"
             ? new HealthPoller(scopes, bot, options, NullLogger<HealthPoller>.Instance)
             : new ReminderPoller(scopes, bot, options, NullLogger<ReminderPoller>.Instance);
