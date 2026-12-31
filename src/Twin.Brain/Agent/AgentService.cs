@@ -70,7 +70,21 @@ public sealed class AgentService(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return await RunTurnAsync(conversationId, request.Message, recall: true, cancellationToken);
+        try
+        {
+            return await RunTurnAsync(conversationId, request.Message, recall: true, cancellationToken);
+        }
+        catch (Exception ex) when (!exists && TurnFailure.IsModelFailure(ex, cancellationToken.IsCancellationRequested))
+        {
+            // The caller never gets the id of this conversation, so every new try would leave one with a question and no answer.
+            // One in which a tool ran stays: the audit log points to it.
+            if (!await db.AuditLog.AnyAsync(e => e.ConversationId == conversationId, CancellationToken.None))
+            {
+                await ConversationHistory.DeleteAsync(db, conversationId, CancellationToken.None);
+            }
+
+            throw;
+        }
     }
 
     /// <summary>Confirms or rejects a pending action, then lets Twin tell the user how it went.</summary>
@@ -124,7 +138,18 @@ public sealed class AgentService(
         action.ResolvedAt = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
 
-        return await RunTurnAsync(action.ConversationId, note, recall: false, cancellationToken);
+        try
+        {
+            return await RunTurnAsync(action.ConversationId, note, recall: false, cancellationToken);
+        }
+        catch (Exception ex) when (TurnFailure.IsModelFailure(ex, cancellationToken.IsCancellationRequested))
+        {
+            // The action is resolved: an error here would read as if it had not been, and invite the user to ask for it again.
+            logger.LogWarning(ex, "The model did not answer after action {ActionId} was resolved", action.Id);
+            var text = await TurnTextAsync(cancellationToken);
+            var reply = action.Status == PendingActionStatus.Confirmed ? string.Format(System.Globalization.CultureInfo.InvariantCulture, text.Confirmed, action.Result) : text.Rejected;
+            return new ChatResponse(action.ConversationId, reply, []);
+        }
     }
 
     /// <summary>Tools of this turn: the in-process ones plus whatever the MCP servers expose right now.</summary>
@@ -344,6 +369,8 @@ public sealed class AgentService(
             async call =>
             {
                 var outcome = await RunToolAsync(conversationId, conversation, dispatcher, call.Name, call.Input, pending, ct);
+                // Now, not with the reply: when the model does not answer again, what the tool did must still be in the log.
+                await db.SaveChangesAsync(CancellationToken.None);
                 return new LocalToolOutcome(outcome.Output, outcome.IsError);
             },
             _options.MaxIterations, _options.MaxTokens, ct,
