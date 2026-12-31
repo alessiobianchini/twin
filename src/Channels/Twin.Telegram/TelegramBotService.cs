@@ -16,8 +16,6 @@ public sealed class TelegramBotService(
     ITelegramBotClient bot,
     IServiceScopeFactory scopeFactory,
     IOptions<TelegramOptions> options,
-    IOptions<VoiceOptions> voice,
-    ISpeechToText speech,
     TimeProvider time,
     ILogger<TelegramBotService> logger) : BackgroundService
 {
@@ -196,23 +194,23 @@ public sealed class TelegramBotService(
     /// <summary>Writes down a voice message, shows the text so a mistake is visible, then answers it like a typed one.</summary>
     private async Task HandleVoiceAsync(long chatId, Voice recording, bool forwarded, CancellationToken cancellationToken)
     {
-        var settings = voice.Value;
-        if (!settings.Enabled || recording.Duration > settings.MaxSeconds)
+        if (recording.Duration > VoiceLimits.MaxSeconds)
         {
-            await bot.SendMessage(chatId, settings.Enabled ? string.Format(_text.VoiceTooLong, settings.MaxSeconds / 60) : _text.VoiceOff, cancellationToken: cancellationToken);
+            await bot.SendMessage(chatId, string.Format(_text.VoiceTooLong, VoiceLimits.MaxSeconds / 60), cancellationToken: cancellationToken);
             return;
         }
 
         var info = await bot.GetFile(recording.FileId, cancellationToken);
         using var audio = new MemoryStream();
         await bot.DownloadFile(info.FilePath!, audio, cancellationToken);
-        var language = string.IsNullOrWhiteSpace(settings.Language) ? _text.Culture.TwoLetterISOLanguageName : settings.Language;
+        using var scope = scopeFactory.CreateScope();
+        var brain = scope.ServiceProvider.GetRequiredService<BrainClient>();
         var said = await TypingKeepAlive.WhileAsync(
             ct => bot.SendChatAction(chatId, ChatAction.Typing, cancellationToken: ct), TimeSpan.FromSeconds(4),
-            () => speech.TranscribeAsync(audio.ToArray(), language, cancellationToken), cancellationToken);
-        if (said.Length == 0)
+            () => brain.TranscribeAsync(audio.ToArray(), _text.Culture.TwoLetterISOLanguageName, cancellationToken), cancellationToken);
+        if (string.IsNullOrEmpty(said))
         {
-            await bot.SendMessage(chatId, _text.VoiceNotHeard, cancellationToken: cancellationToken);
+            await bot.SendMessage(chatId, said is null ? _text.VoiceOff : _text.VoiceNotHeard, cancellationToken: cancellationToken);
             return;
         }
 

@@ -95,7 +95,7 @@ Twin is **pre-1.0**: it works and is well tested, but expect changes. Know these
 - One user per instance. No SSO, no multi-tenant mode, no compliance certification.
 - Every Google tool (mail, calendar, tasks, sent-mail import) has been run with a real account. Telegram has had a first successful use with a real bot; its full list is still open. Microsoft is covered by automated tests only.
 - Facts, documents and conversations are stored unencrypted in Postgres: encrypt the disk and the backups.
-- Voice messages on Telegram need [programs you install](docs/reference.md#voice-messages). Voice in the room and home automation are planned, not built.
+- Voice messages and the microphone need [programs you install](docs/reference.md#voice-messages). Voice in the room and home automation are planned, not built.
 
 What comes next is on the [roadmap](docs/roadmap.md).
 

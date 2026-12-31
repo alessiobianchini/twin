@@ -133,6 +133,10 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration[$"{Twin.Brain.Documents.Ocr
     builder.Services.AddSingleton<Twin.Brain.Documents.IOcrEngine, Twin.Brain.Documents.TesseractOcr>();
 }
 
+// Voice messages and the microphone of the desktop app. Off unless Voice:WhisperPath and Voice:ModelPath are set.
+builder.Services.Configure<Twin.Brain.Voice.VoiceOptions>(builder.Configuration.GetSection(Twin.Brain.Voice.VoiceOptions.Section));
+builder.Services.AddSingleton<Twin.Brain.Voice.ISpeechToText, Twin.Brain.Voice.WhisperSpeechToText>();
+
 builder.Services.AddOptions<Twin.Brain.Documents.DocumentWatchOptions>().Bind(builder.Configuration.GetSection(Twin.Brain.Documents.DocumentWatchOptions.Section));
 builder.Services.AddHostedService<Twin.Brain.Documents.DocumentFolderWatcher>();
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Documents.SearchDocumentsTool>();
@@ -319,6 +323,7 @@ api.MapDelete("/auth/sessions/{id:guid}", async (Guid id, TwinDbContext db, Time
 Twin.Brain.Persona.PersonaEndpoints.Map(api);
 Twin.Brain.Reminders.ReminderEndpoints.Map(api);
 Twin.Brain.Documents.DocumentEndpoints.Map(api);
+Twin.Brain.Voice.VoiceEndpoints.Map(api);
 Twin.Brain.Settings.SettingsEndpoints.Map(api);
 Twin.Brain.Accounts.AccountEndpoints.Map(api);
 Twin.Brain.Episodes.EpisodeEndpoints.Map(api);

@@ -67,7 +67,9 @@ two minutes in a row the bot tells you once, and again when it is back. A `.md`,
 
 ## Voice messages
 
-Speak to the bot: it writes down what it heard after 🎤, so a mistake is visible, then answers. Up to 5 minutes. A voice message you forward is only written down. It must be [set up first](reference.md#voice-messages).
+In the desktop app press the microphone, speak, press it again: the words land in the message box, so you can correct them before you send.
+
+Or speak to the bot: it writes down what it heard after 🎤, so a mistake is visible, then answers. Up to 5 minutes. A voice message you forward is only written down. It must be [set up first](reference.md#voice-messages).
 
 ## Pictures
 
@@ -83,7 +85,7 @@ cancelling a repeating one stops the whole series. They appear as a desktop noti
 
 - **To Claude** (only when configured): your messages, the recalled facts and persona lines marked for the cloud, and tool results.
   Pictures too. With `Twin:Provider=Local` nothing goes to Claude.
-- **Voice messages** are written down on the machine where the bot runs. The audio goes to no other service than Telegram, which carries it, and is not saved; the text is.
+- **Voice messages** are written down on the machine where Twin runs. The audio goes to no other service than Telegram, which carries what you send to the bot, and is not saved; the text is.
 - **Pictures** are never saved: the last one of a conversation stays in memory for an hour.
 - **Never to the cloud**: fact extraction, imports, conversation summaries and the Twin test run on the local model only.
 - **Embeddings** go to `Memory:EmbeddingEndpoint`; the Brain refuses to start if it is not on this machine unless you allow it.

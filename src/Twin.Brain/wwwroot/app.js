@@ -131,7 +131,7 @@ async function enter() {
   }
   await adoptServerLanguage();
   $('lock').hidden = true; $('app').hidden = false;
-  show('chat'); renderEmptyChat(); refreshReviewCount(); pingHealth(); loadHistoryList(); pollReminders();
+  show('chat'); renderEmptyChat(); refreshReviewCount(); pingHealth(); loadHistoryList(); setUpMic(); pollReminders();
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   if (conversationId) openConversation(conversationId);
 }
@@ -293,6 +293,40 @@ $('input').addEventListener('paste', (ev) => {
   const file = [...(ev.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
   if (file) { ev.preventDefault(); choosePicture(file); }
 });
+
+/* The microphone: what is said is written down by the Brain and put in the message box, to be read before it is sent. */
+let recorder = null;
+async function setUpMic() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return; // no microphone outside https or localhost
+  try {
+    const voice = await api('/voice');
+    $('mic').hidden = !voice.enabled; $('mic').dataset.max = voice.maxSeconds;
+  } catch { /* chat works without it */ }
+}
+async function record() {
+  const mic = $('mic');
+  if (recorder) { recorder.stop(); return; }
+  mic.disabled = true; // until the browser has asked for the microphone
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { mic.disabled = false; toast(t('chat.mic.denied'), true); return; }
+  const parts = [];
+  recorder = new MediaRecorder(stream);
+  const limit = setTimeout(() => recorder?.stop(), mic.dataset.max * 1000);
+  recorder.addEventListener('dataavailable', (ev) => parts.push(ev.data));
+  recorder.addEventListener('stop', async () => {
+    clearTimeout(limit); stream.getTracks().forEach((track) => track.stop()); recorder = null;
+    mic.setAttribute('aria-pressed', 'false'); mic.disabled = true; toast(t('chat.mic.writing'));
+    try {
+      const { text } = await api('/voice?language=' + lang, { method: 'POST', bytes: new Blob(parts) });
+      if (text) { const input = $('input'); input.value = (input.value.trimEnd() + ' ' + text).trim(); autoGrow(); say(text); input.focus(); }
+      else toast(t('chat.mic.nothing'), true);
+    } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); }
+    mic.disabled = false;
+  });
+  recorder.start();
+  mic.disabled = false; mic.setAttribute('aria-pressed', 'true'); toast(t('chat.mic.on'));
+}
+$('mic').addEventListener('click', record);
 
 let turnAbort = null;
 function setBusy(on) {

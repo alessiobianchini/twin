@@ -10,6 +10,20 @@ public static class ApiKeyRules
     public static bool IsStrong(string? key) => key is not null && key.Trim().Length >= MinLength;
 }
 
+public static class VoiceLimits
+{
+    public const int MaxSeconds = 300;
+
+    /// <summary>Far more than five minutes of speech take.</summary>
+    public const int MaxBytes = 10_000_000;
+}
+
+/// <param name="MaxSeconds">The longest recording that is written down.</param>
+public sealed record VoiceStatus(bool Enabled, int MaxSeconds);
+
+/// <param name="Text">Empty when no words were heard.</param>
+public sealed record VoiceText(string Text);
+
 public static class ChatLimits
 {
     /// <summary>Characters in one message: every one is sent to the model, so this is also a cost limit.</summary>

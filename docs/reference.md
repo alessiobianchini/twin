@@ -215,18 +215,18 @@ The Brain handles one turn at a time per conversation and is meant to run as a s
 
 ## Voice messages
 
-A voice message to the Telegram bot is written down on the machine where the bot runs, the bot shows the text after 🎤, then Twin answers it like a typed message: the same confirmations apply. Off by default. It needs two programs and a model, which you download:
+A voice message to the Telegram bot is written down on the machine where the Brain runs, the bot shows the text after 🎤, then Twin answers it like a typed message: the same confirmations apply. In the desktop app the microphone button puts what you said in the message box, to be read before you send it (the browser allows it on `localhost` and over https). Off by default. It needs two programs and a model, which you download:
 
-1. [FFmpeg](https://ffmpeg.org/download.html), to read Telegram's Opus audio.
+1. [FFmpeg](https://ffmpeg.org/download.html), to read the recordings.
 2. `whisper-cli` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp/releases) (on Windows `whisper-bin-x64.zip`; keep the `.dll` files next to it).
 3. A [Whisper model in ggml format](https://huggingface.co/ggerganov/whisper.cpp/tree/main): start with `ggml-small-q5_1.bin` (181 MB).
 
-Set `TWIN_VOICE_WHISPER` and `TWIN_VOICE_MODEL` in `.env` and run `scripts/up.ps1` again. From source the settings are `Voice:WhisperPath`, `Voice:ModelPath`, `Voice:FfmpegPath`, `Voice:Language`, `Voice:MaxSeconds` (300) and `Voice:TimeoutSeconds` (240). The container images do not include these programs.
+Set `TWIN_VOICE_WHISPER` and `TWIN_VOICE_MODEL` in `.env` and run `scripts/up.ps1` again. From source the settings are `Voice:WhisperPath`, `Voice:ModelPath`, `Voice:FfmpegPath`, `Voice:Language` and `Voice:TimeoutSeconds` (240) of the Brain. A recording is at most 5 minutes; one is written down at a time. The container images do not include these programs.
 
 - **Which model.** Measured on the processor of a 4-core laptop, on three invented Italian messages read by a synthetic voice: `small-q5_1` took about 7 s for 4 s of speech and 18 s for 31 s; `large-v3-turbo-q5_0` (547 MB) took 35 s and 76 s. The small one gets a rare name or word wrong.
-- **Language.** The bot's own language is assumed. Set `TWIN_VOICE_LANGUAGE` if you speak another one; `auto` doubled the time of a short message.
+- **Language.** The language of the bot or of the app is assumed. Set `TWIN_VOICE_LANGUAGE` if you speak another one; `auto` doubled the time of a short message.
 - **Forwarded voice messages** are written down and not answered: they are someone else's words.
-- Audio and text go through pipes and are never written to disk by Twin; the text stays in the conversation like any message. Telegram itself carries the audio, as with every message to a bot.
+- Audio and text go through pipes and are never written to disk by Twin; the text stays in the conversation like any message. Telegram itself carries the audio of its messages, as with every message to a bot.
 
 ## Pictures
 
@@ -331,6 +331,8 @@ All routes need the `X-Twin-Key` header.
 | Route | Body | Does |
 |---|---|---|
 | `POST /api/chat` | `{ conversationId?, message, channel, image? }` (`image`: a JPEG, PNG or WebP in base64) | Runs one turn; returns the reply and any actions awaiting confirmation |
+| `GET /api/voice` | — | Whether voice is set up, and the longest recording in seconds |
+| `POST /api/voice?language=it` | the recording (Ogg, WebM or MP4, up to 10 MB) | `{text}`, empty when no words were heard; 409 when voice is not set up |
 | `GET /api/usage` | — | Replies, tokens, estimated cost, median and slowest time per model: the last 6 months and the last 14 days |
 | `POST /api/actions/{id}/confirm` | — | Runs the pending action, then Twin reports back |
 | `POST /api/actions/{id}/reject` | — | Drops the pending action, then Twin reports back |

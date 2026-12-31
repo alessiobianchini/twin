@@ -171,6 +171,11 @@ if ($Container) {
   } else {
     if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { Fail 'the .NET SDK is needed to run the Brain natively (or use -Container).' }
     $env:ASPNETCORE_URLS = 'http://127.0.0.1:8080'
+    # Voice: programs on this machine, so only for the native Brain.
+    $brain['Voice__WhisperPath'] = Setting 'TWIN_VOICE_WHISPER'
+    $brain['Voice__ModelPath'] = Setting 'TWIN_VOICE_MODEL'
+    $brain['Voice__FfmpegPath'] = Setting 'TWIN_VOICE_FFMPEG' 'ffmpeg'
+    $brain['Voice__Language'] = Setting 'TWIN_VOICE_LANGUAGE'
     $env:ConnectionStrings__twindb = "Host=127.0.0.1;Port=5432;Database=twindb;Username=postgres;Password=$(Setting 'POSTGRES_PASSWORD')"
     $env:Mcp__Servers__productivity = 'http://127.0.0.1:8081/mcp'
     foreach ($k in $brain.Keys) { Set-Item -Path "Env:$k" -Value $brain[$k] }
@@ -198,11 +203,6 @@ if (Setting 'TELEGRAM_BOT_TOKEN') {
   } else {
     New-Item -ItemType Directory -Force $stateDir | Out-Null
     $env:services__brain__http__0 = 'http://127.0.0.1:8080'
-    # Voice messages: programs on this machine, so only for the native bot.
-    $telegram['Voice__WhisperPath'] = Setting 'TWIN_VOICE_WHISPER'
-    $telegram['Voice__ModelPath'] = Setting 'TWIN_VOICE_MODEL'
-    $telegram['Voice__FfmpegPath'] = Setting 'TWIN_VOICE_FFMPEG' 'ffmpeg'
-    $telegram['Voice__Language'] = Setting 'TWIN_VOICE_LANGUAGE'
     foreach ($k in $telegram.Keys) { Set-Item -Path "Env:$k" -Value $telegram[$k] }
     $env:Telegram__HeartbeatFile = Join-Path $stateDir 'telegram.heartbeat'
     Start-Native 'telegram' 'src/Channels/Twin.Telegram' "-HeartbeatFile `"$($env:Telegram__HeartbeatFile)`""
