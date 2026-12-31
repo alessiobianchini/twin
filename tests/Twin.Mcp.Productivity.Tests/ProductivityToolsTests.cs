@@ -54,6 +54,12 @@ public class ProductivityToolsTests
         public Task ReplyAsync(string id, string body, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<TaskItem> GetTaskAsync(string id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task UpdateTaskAsync(string id, TaskChange change, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<EventDetail> GetEventAsync(string id, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task CreateEventAsync(string subject, DateTimeOffset startUtc, DateTimeOffset endUtc, string? location, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task CancelEventAsync(string id, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task MoveEventAsync(string id, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task CreateDraftAsync(string? to, string subject, string body, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task DraftReplyAsync(string id, string body, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FakeRegistry(params (AccountInfo Account, FakeProvider Provider)[] accounts) : IAccountRegistry

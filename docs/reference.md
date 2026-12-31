@@ -78,9 +78,9 @@ $bytes = New-Object byte[] 32
 dotnet user-secrets set "Parameters:token-encryption-key" ([Convert]::ToBase64String($bytes)) --project src/Twin.AppHost
 ```
 
-Tools: `list_accounts`, `connect_microsoft_account`, `connect_google_account`, `list_events`, `create_event`, `move_event` and `cancel_event` (all need confirmation), `list_emails`, `search_emails` (words, sender, dates; received mail only, and for Microsoft only the inbox), `read_email` (lists the attachments too), `send_email` and `reply_email` (both need confirmation; a reply stays in its conversation and goes to the sender only), `draft_reply` and `create_draft` (Gmail only, sends nothing), `list_tasks`, `create_task`, `complete_task` and `update_task` (title and due date; both need confirmation). `list_sent_emails` also exists, but only the Brain's mail import calls it: it is not offered to the model (see [Import from sent mail](#import-from-sent-mail)). The same holds for `get_email_attachment`: the Brain's own tool `read_attachment` calls it, up to 10 MB, and gives the model the text of a PDF, Word, `.txt` or `.md` file in parts of 12,000 characters. The file is not kept, and its text counts as external content.
-`create_event`, `move_event` and `cancel_event` work on Google calendars only; Microsoft calendars are read-only. They invite nobody, and all-day events and events with other people are not moved. Events with other people are not deleted either.
-A Google account linked before `create_event`, `move_event` or `create_draft` existed keeps doing what it did; to allow the new tools, link it again with the same name and address.
+Tools: `list_accounts`, `connect_microsoft_account`, `connect_google_account`, `list_events`, `create_event`, `move_event` and `cancel_event` (all need confirmation), `list_emails`, `search_emails` (words, sender, dates; received mail only, and for Microsoft only the inbox), `read_email` (lists the attachments too), `send_email` and `reply_email` (both need confirmation; a reply stays in its conversation and goes to the sender only), `draft_reply` and `create_draft` (they send nothing), `list_tasks`, `create_task`, `complete_task` and `update_task` (title and due date; both need confirmation). `list_sent_emails` also exists, but only the Brain's mail import calls it: it is not offered to the model (see [Import from sent mail](#import-from-sent-mail)). The same holds for `get_email_attachment`: the Brain's own tool `read_attachment` calls it, up to 10 MB, and gives the model the text of a PDF, Word, `.txt` or `.md` file in parts of 12,000 characters. The file is not kept, and its text counts as external content.
+`create_event`, `move_event` and `cancel_event` invite nobody, and all-day events and events with other people are not moved. Events with other people are not deleted either.
+An account linked before these tools existed for its suite was not asked for the permission to write: link it again with the same name and address. For Microsoft, add the new permissions to the app registration first. The Microsoft writing tools are tested with a fake server only, not yet with a real account.
 Tokens are stored in Postgres encrypted with AES-256-GCM; changing `token-encryption-key` means linking the accounts again.
 
 ### Microsoft accounts
@@ -88,7 +88,7 @@ Tokens are stored in Postgres encrypted with AES-256-GCM; changing `token-encryp
 1. In the Entra admin center, register an app:
    - Supported account types: **any organizational directory and personal Microsoft accounts**.
    - Authentication → **Allow public client flows: Yes** (device code login).
-   - API permissions (Microsoft Graph, delegated): `User.Read`, `Mail.Read`, `Mail.Send`, `Calendars.Read`, `Tasks.ReadWrite`, `offline_access`.
+   - API permissions (Microsoft Graph, delegated): `User.Read`, `Mail.ReadWrite` (drafts), `Mail.Send`, `Calendars.ReadWrite`, `Tasks.ReadWrite`, `offline_access`.
      A work tenant may require an administrator to consent.
 2. Set the client id:
 
@@ -96,7 +96,7 @@ Tokens are stored in Postgres encrypted with AES-256-GCM; changing `token-encryp
    dotnet user-secrets set "Parameters:microsoft-client-id" "<application (client) id>" --project src/Twin.AppHost
    ```
 
-3. Ask Twin, from any channel: *link my Microsoft account as "personal"*. It replies with a URL and a code; sign in there (from any device), then ask *which accounts do you have?*.
+3. Ask Twin, from any channel: *link my Microsoft account as "personal"*. It replies with a URL and a code; sign in there (from any device), then ask *which accounts do you have?*. When a sign-in expires, ask again with the same name and sign in with the same address.
 
 ### Google accounts
 
@@ -310,7 +310,7 @@ In Import, the **From sent mail** form appears when an account is linked and the
 
 Before extraction each message is reduced to what you wrote: quoted lines (`>`), reply headers (`On ... wrote:`, `Il giorno ... ha scritto:`, and the Spanish, French and German forms), `-----Original Message-----` and forwarded-message markers, Outlook-style `From:` / `Sent:` header blocks, the `-- ` signature delimiter and "Sent from my iPhone" lines are cut. A message with nothing left, or under 30 characters, is skipped. Each message is cut at 20,000 characters, a request is limited to 90 seconds and to a range of about ten years, and the text of one import is capped like any other (200,000 characters). The job is labelled `mail <account> <from>..<to>`, shows the usual progress, and can be deleted like any import.
 
-Mail text is not stored or logged: the log and the audit hold counts and job ids only, and the review queue shows the usual 200-character excerpt. No new permission is needed (`gmail.readonly`, `Mail.Read`); nothing is written to the mailbox. The tool `list_sent_emails` is kept out of what the model is offered, so it cannot be used to read the mailbox in bulk.
+Mail text is not stored or logged: the log and the audit hold counts and job ids only, and the review queue shows the usual 200-character excerpt. No new permission is needed (`gmail.readonly`, `Mail.ReadWrite`); nothing is written to the mailbox. The tool `list_sent_emails` is kept out of what the model is offered, so it cannot be used to read the mailbox in bulk.
 
 API: `POST /api/memory/import-mail` with `{ "account": "gmail", "from": "2026-01-01", "to": "2026-03-31", "max": 100 }` answers 202 with `{ jobId, found, used, skipped }`; follow it with `GET /api/memory/import-jobs/{id}`. Wrong fields are a validation problem (400), no local model is 409, an unknown account is 409 with the reason, an unreachable accounts server is 503, a mailbox that takes too long is 504, and a range with no usable mail is 422 and creates no job.
 

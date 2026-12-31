@@ -91,7 +91,7 @@ public sealed class GoogleAccounts(
             var db = scope.ServiceProvider.GetRequiredService<ProductivityDbContext>();
             var existing = await db.Accounts.AsNoTracking().SingleOrDefaultAsync(a => a.Name == name, cancellationToken);
             if (existing is not null &&
-                (AccountNames.TakenProblem(name, existing.Provider, ProviderName) ?? RelinkProblem(name, existing.Username, profile.EmailAddress)) is { } problem)
+                (AccountNames.TakenProblem(name, existing.Provider, ProviderName) ?? AccountNames.RelinkProblem(name, existing.Username, profile.EmailAddress)) is { } problem)
             {
                 return (false, problem);
             }
@@ -125,11 +125,6 @@ public sealed class GoogleAccounts(
             await dataStore.DeleteAsync<TokenResponse>(pending);
         }
     }
-
-    public static string? RelinkProblem(string name, string linkedAddress, string signedInAddress) =>
-        string.Equals(linkedAddress, signedInAddress, StringComparison.OrdinalIgnoreCase)
-            ? null
-            : $"'{name}' is linked to {linkedAddress}: sign in with that address, or choose another name.";
 
     public async Task<GoogleProvider> GetProviderAsync(LinkedAccount account, CancellationToken cancellationToken)
     {

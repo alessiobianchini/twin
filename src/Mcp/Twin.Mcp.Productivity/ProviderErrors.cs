@@ -1,4 +1,5 @@
 using System.Net;
+using Azure.Identity;
 using Google;
 using Google.Apis.Auth.OAuth2.Responses;
 using Microsoft.Kiota.Abstractions;
@@ -6,7 +7,7 @@ using Microsoft.Kiota.Abstractions;
 namespace Twin.Mcp.Productivity;
 
 /// <summary>
-/// Says in plain words why Google refused a call. Without it the model only sees "an error occurred" and guesses a reason.
+/// Says in plain words why a provider refused a call. Without it the model only sees "an error occurred" and guesses a reason.
 /// The text is ours: nothing from the answer of the provider is copied into it.
 /// </summary>
 public static class ProviderErrors
@@ -17,6 +18,9 @@ public static class ProviderErrors
         TokenResponseException { Error.Error: "invalid_grant" } =>
             SignInExpired(account),
         GoogleApiException google => ExplainGoogle(account, google),
+        AuthenticationRequiredException =>
+            $"The Microsoft sign-in of '{account}' expired, was revoked or lacks a permission. " +
+            $"The user must link the Microsoft account again with the same name, '{account}': they can ask Twin for it in the chat.",
         _ => null,
     };
 

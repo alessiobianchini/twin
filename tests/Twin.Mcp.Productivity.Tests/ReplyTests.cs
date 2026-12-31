@@ -143,7 +143,7 @@ public class ReplyTests
     }
 
     [Fact]
-    public async Task A_microsoft_answer_uses_the_reply_of_the_mailbox_and_has_no_drafts()
+    public async Task A_microsoft_answer_is_sent_or_saved_through_the_reply_of_the_mailbox()
     {
         const string Email = """{"id":"m2","subject":"Lunch","from":{"emailAddress":{"name":"Jane","address":"jane@example.com"}},"replyTo":[]}""";
         var server = new FakeServer(Email);
@@ -154,8 +154,12 @@ public class ReplyTests
         var write = Assert.Single(server.Writes);
         Assert.Equal("/v1.0/me/messages/m2/reply", write.Path);
         Assert.Contains("Thursday is fine", write.Body.GetRawText());
-        await Assert.ThrowsAsync<McpException>(() => tools.DraftReplyAsync("m2", "jane@example.com", "Lunch", "Yes"));
-        Assert.Single(server.Writes);
+
+        await tools.DraftReplyAsync("m2", "jane@example.com", "Lunch", "Friday then");
+
+        Assert.Equal(2, server.Writes.Count);
+        Assert.Equal("/v1.0/me/messages/m2/createReply", server.Writes[1].Path);
+        Assert.Contains("Friday then", server.Writes[1].Body.GetRawText());
     }
 
     [Fact]

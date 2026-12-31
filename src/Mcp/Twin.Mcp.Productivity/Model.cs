@@ -42,6 +42,10 @@ public sealed record TaskChange(string? Title = null, DateOnly? Due = null, bool
 public interface IProductivityProvider
 {
     Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken);
+    Task<EventDetail> GetEventAsync(string id, CancellationToken cancellationToken);
+    Task CreateEventAsync(string subject, DateTimeOffset startUtc, DateTimeOffset endUtc, string? location, CancellationToken cancellationToken);
+    Task CancelEventAsync(string id, CancellationToken cancellationToken);
+    Task MoveEventAsync(string id, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken);
     Task<IReadOnlyList<EmailSummary>> ListEmailsAsync(bool unreadOnly, int max, CancellationToken cancellationToken);
     Task<IReadOnlyList<EmailSummary>> SearchEmailsAsync(EmailQuery query, int max, CancellationToken cancellationToken);
     Task<EmailDetail> GetEmailAsync(string id, CancellationToken cancellationToken);
@@ -57,28 +61,16 @@ public interface IProductivityProvider
 
     /// <summary>Answers the email, in its conversation, to <see cref="ReplyTarget.To"/> only.</summary>
     Task ReplyAsync(string id, string body, CancellationToken cancellationToken);
+
+    /// <summary>Saves a new email in the mailbox without sending it.</summary>
+    Task CreateDraftAsync(string? to, string subject, string body, CancellationToken cancellationToken);
+
+    /// <summary>Like <see cref="ReplyAsync"/>, but saved and not sent.</summary>
+    Task DraftReplyAsync(string id, string body, CancellationToken cancellationToken);
     Task<IReadOnlyList<TaskItem>> ListTasksAsync(CancellationToken cancellationToken);
     Task<TaskItem> CreateTaskAsync(string title, DateOnly? due, CancellationToken cancellationToken);
     Task<TaskItem> GetTaskAsync(string id, CancellationToken cancellationToken);
     Task UpdateTaskAsync(string id, TaskChange change, CancellationToken cancellationToken);
-}
-
-/// <summary>A provider that can also change the calendar. Only Google for now. All times are UTC.</summary>
-public interface ICalendarWriter
-{
-    Task<EventDetail> GetEventAsync(string id, CancellationToken cancellationToken);
-    Task CreateEventAsync(string subject, DateTimeOffset startUtc, DateTimeOffset endUtc, string? location, CancellationToken cancellationToken);
-    Task CancelEventAsync(string id, CancellationToken cancellationToken);
-    Task MoveEventAsync(string id, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken);
-}
-
-/// <summary>A provider that can save a draft in the mailbox. Only Google for now.</summary>
-public interface IDraftWriter
-{
-    Task CreateDraftAsync(string? to, string subject, string body, CancellationToken cancellationToken);
-
-    /// <summary>Like <see cref="IProductivityProvider.ReplyAsync"/>, but saved and not sent.</summary>
-    Task DraftReplyAsync(string id, string body, CancellationToken cancellationToken);
 }
 
 public interface IAccountRegistry
