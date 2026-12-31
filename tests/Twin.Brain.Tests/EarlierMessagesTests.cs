@@ -103,8 +103,8 @@ public class EarlierMessagesTests
 
     private static EarlierMessagesService Service(TestDatabase database, IChatClient chat) => new(
         new ServiceCollection().AddScoped(_ => database.NewContext()).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
-        new LocalChatFallback(chat, Options.Create(new LocalModelOptions { Provider = LocalModelProvider.OpenAICompatible, Endpoint = "http://localhost/v1", Model = "m" })),
-        Options.Create(new TwinOptions { Provider = ChatProvider.Local }), TimeProvider.System, NullLogger<EarlierMessagesService>.Instance);
+        Options.Create(new TwinOptions { Provider = ChatProvider.Local }), TimeProvider.System, NullLogger<EarlierMessagesService>.Instance,
+        new LocalChatFallback(chat, Options.Create(new LocalModelOptions { Provider = LocalModelProvider.OpenAICompatible, Endpoint = "http://localhost/v1", Model = "m" })));
 
     [PostgresFact]
     public async Task The_next_turn_gets_a_summary_in_place_of_the_older_messages()
@@ -129,6 +129,67 @@ public class EarlierMessagesTests
         Assert.Contains(turn, m => m.Text.Contains("message 8"));
         await using var after = database.NewContext();
         Assert.Equal(Enumerable.Range(0, 16), await after.Messages.Where(m => m.ConversationId == id).Select(m => m.Sequence).Order().ToListAsync());
+    }
+
+    private sealed class NotesClaude(string stopReason, string content) : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            return new(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent($$$"""{"id":"msg_0","type":"message","role":"assistant","model":"claude-opus-5-5","content":{{{content}}},"stop_reason":"{{{stopReason}}}","stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":1}}""", System.Text.Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
+    private static EarlierMessagesService ClaudeService(TestDatabase database, HttpMessageHandler claude) => new(
+        new ServiceCollection().AddScoped(_ => database.NewContext()).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+        Options.Create(new TwinOptions()), TimeProvider.System, NullLogger<EarlierMessagesService>.Instance,
+        claude: new Anthropic.AnthropicClient { ApiKey = "test", HttpClient = new HttpClient(claude), MaxRetries = 0 });
+
+    private static async Task<Guid> HugeConversationAsync(TestDatabase database)
+    {
+        var id = await LongConversationAsync(database);
+        await using var db = database.NewContext();
+        var first = await db.Messages.SingleAsync(m => m.ConversationId == id && m.Sequence == 0);
+        first.ContentJson = Text("The cat is called Miso. " + new string('x', 121_000));
+        await db.SaveChangesAsync();
+        return id;
+    }
+
+    [PostgresFact]
+    public async Task Without_a_local_model_Claude_writes_the_notes()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var id = await HugeConversationAsync(database);
+        var claude = new NotesClaude("end_turn", """[{"type":"text","text":"The cat is called Miso."}]""");
+
+        Assert.Equal(1, await ClaudeService(database, claude).RunOnceAsync(default));
+
+        await using var db = database.NewContext();
+        var conversation = await db.Conversations.SingleAsync(c => c.Id == id);
+        Assert.Equal(("The cat is called Miso.", 2), (conversation.EarlierSummary, conversation.SummarisedUpTo));
+        var request = JsonDocument.Parse(claude.Requests[0]).RootElement;
+        Assert.Contains("Miso", request.GetProperty("messages").ToString());
+        Assert.False(request.TryGetProperty("tools", out _));
+        Assert.Equal("low", request.GetProperty("output_config").GetProperty("effort").GetString());
+    }
+
+    [PostgresTheory]
+    [InlineData("refusal", "[]")]
+    [InlineData("max_tokens", """[{"type":"text","text":"The cat is"}]""")]
+    public async Task Nothing_is_cut_when_Claude_did_not_finish_the_notes(string stopReason, string content)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var id = await HugeConversationAsync(database);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ClaudeService(database, new NotesClaude(stopReason, content)).RunOnceAsync(default));
+
+        await using var db = database.NewContext();
+        Assert.Equal(0, (await db.Conversations.SingleAsync(c => c.Id == id)).SummarisedUpTo);
     }
 
     [PostgresFact]

@@ -1,3 +1,5 @@
+using Anthropic;
+using Anthropic.Models.Beta.Messages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Twin.Brain.Data;
@@ -7,10 +9,16 @@ using Twin.Brain.Memory;
 
 namespace Twin.Brain.Agent;
 
-/// <summary>Summarises the older part of long conversations with the local model (never the cloud), between turns so nobody waits for it.</summary>
+/// <summary>
+/// Summarises the older part of long conversations between turns, so nobody waits for it. The local model does it; without one,
+/// Claude, which already gets the same messages at every turn.
+/// </summary>
 public sealed class EarlierMessagesService(
-    IServiceScopeFactory scopes, LocalChatFallback local, IOptions<TwinOptions> options, TimeProvider time, ILogger<EarlierMessagesService> logger) : BackgroundService
+    IServiceScopeFactory scopes, IOptions<TwinOptions> options, TimeProvider time, ILogger<EarlierMessagesService> logger,
+    LocalChatFallback? local = null, AnthropicClient? claude = null) : BackgroundService
 {
+    private sealed record DueConversation(Guid Id, string? EarlierSummary, int SummarisedUpTo);
+
     private static readonly TimeSpan Recent = TimeSpan.FromHours(1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -25,28 +33,30 @@ public sealed class EarlierMessagesService(
             catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "The older part of a long conversation could not be summarised: it is tried again later");
+                if (local is null)
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(10), time, stoppingToken); // every try is paid for
+                }
             }
         }
     }
 
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken)
     {
-        var limits = HistoryLimits.For(options.Value.Provider, local.MaxHistoryMessages);
+        var limits = HistoryLimits.For(options.Value.Provider, local?.MaxHistoryMessages ?? 0);
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TwinDbContext>();
 
         // Only conversations in use: an old one is looked at again after its next message.
         var since = time.GetUtcNow() - Recent;
-        var due = await db.Conversations.AsNoTracking()
-            .Where(c => db.Messages.Any(m => m.ConversationId == c.Id && m.CreatedAt >= since))
-            .Select(c => new
-            {
-                c.Id, c.EarlierSummary, c.SummarisedUpTo,
-                Count = db.Messages.Count(m => m.ConversationId == c.Id && m.Sequence >= c.SummarisedUpTo),
-                Chars = db.Messages.Where(m => m.ConversationId == c.Id && m.Sequence >= c.SummarisedUpTo).Sum(m => (long)m.ContentJson.Length),
-            })
-            .Where(c => c.Count > limits.MaxMessages || c.Chars > limits.MaxChars)
-            .ToListAsync(cancellationToken);
+        // In SQL: on a jsonb column EF reads ".Length" as a property of the JSON, which is not there, and every length is 0.
+        var due = await db.Database.SqlQuery<DueConversation>($"""
+            SELECT c."Id", c."EarlierSummary", c."SummarisedUpTo"
+            FROM "Conversations" c JOIN "Messages" m ON m."ConversationId" = c."Id" AND m."Sequence" >= c."SummarisedUpTo"
+            WHERE EXISTS (SELECT 1 FROM "Messages" r WHERE r."ConversationId" = c."Id" AND r."CreatedAt" >= {since})
+            GROUP BY c."Id"
+            HAVING count(*) > {limits.MaxMessages} OR sum(length(m."ContentJson"::text)) > {limits.MaxChars}
+            """).ToListAsync(cancellationToken);
 
         var done = 0;
         foreach (var conversation in due)
@@ -67,7 +77,9 @@ public sealed class EarlierMessagesService(
             foreach (var piece in EpisodeSummary.Lines(older).Chunk(EpisodeSummary.MaxTranscriptChars))
             {
                 var input = $"Notes so far:\n{summary ?? "(none)"}\n\nMessages after them:\n{new string(piece)}";
-                var answer = await local.GenerateAsync(EarlierMessages.SystemPrompt, input, maxTokens: 600, cancellationToken);
+                var answer = local is not null
+                    ? await local.GenerateAsync(EarlierMessages.SystemPrompt, input, maxTokens: 600, cancellationToken)
+                    : await AskClaudeAsync(input, cancellationToken);
                 summary = EpisodeSummary.Clean(answer, EarlierMessages.MaxSummaryChars) ?? summary;
             }
 
@@ -83,5 +95,22 @@ public sealed class EarlierMessagesService(
         }
 
         return done;
+    }
+
+    /// <exception cref="InvalidOperationException">The notes are not complete: cutting now would lose what they miss.</exception>
+    private async Task<string> AskClaudeAsync(string input, CancellationToken cancellationToken)
+    {
+        var response = await claude!.Beta.Messages.Create(new MessageCreateParams
+        {
+            Model = options.Value.Model,
+            MaxTokens = 4000, // thinking counts too
+            System = EarlierMessages.SystemPrompt,
+            Messages = [new BetaUserMessageParam { Content = input }],
+            OutputConfig = new BetaOutputConfig { Effort = Effort.Low },
+        }, cancellationToken);
+        var stopReason = response.StopReason?.Raw();
+        return stopReason == "end_turn"
+            ? string.Concat(response.Content.Select(b => b.TryPickText(out var text) ? text.Text : ""))
+            : throw new InvalidOperationException($"Claude did not finish the notes ({stopReason}).");
     }
 }

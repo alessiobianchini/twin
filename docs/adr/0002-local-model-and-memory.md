@@ -33,7 +33,7 @@ Constraints on top of ADR-0001:
    | `LocalPreferred` | fact extraction, conversation summaries | Claude, `effort: low` |
    | `LocalOnly` | summaries and chunking of documents marked private | the task stays queued and never goes to Claude |
 
-   > *Update:* the implementation is stricter. Extraction and summaries use the local model only and are simply off without one. `Twin:Provider=Local` was added later: the local model then runs the whole loop, tools included, and Claude is never called.
+   > *Update:* the implementation is stricter. Extraction and the summaries of finished conversations use the local model only and are simply off without one. The notes on the older part of a conversation that is still open follow the table: without a local model Claude writes them, because it already gets those messages at every turn. `Twin:Provider=Local` was added later: the local model then runs the whole loop, tools included, and Claude is never called.
 
 2. **Chat fallback.** If Claude does not answer after the SDK's retries (5xx errors, timeouts, missing credentials) and there is a local model, Twin answers with it:
    - without tools;
