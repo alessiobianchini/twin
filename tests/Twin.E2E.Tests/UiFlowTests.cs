@@ -339,7 +339,7 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
         await page.Locator("#input").FillAsync("What is this?");
         await page.Locator("#input").PressAsync("Enter");
 
-        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync(StubModelServer.Reply);
+        await Assertions.Expect(page.Locator(".msg.twin .corr")).ToBeVisibleAsync(); // the answer is complete, not only being written
         await Assertions.Expect(page.Locator(".msg.me img")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#picture")).ToBeHiddenAsync();
         Assert.Contains("data:image/jpeg;base64,", fixture.Model.LastChatWithPicture);
@@ -354,7 +354,7 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
         await SignInAsync(page);
         await page.Locator("#input").FillAsync("Count this");
         await page.Locator("#input").PressAsync("Enter");
-        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync(StubModelServer.Reply);
+        await Assertions.Expect(page.Locator(".msg.twin .corr")).ToBeVisibleAsync(); // the answer is complete, not only being written
         await page.Locator("button.nav[data-view=status]").ClickAsync();
 
         var row = page.Locator("#usage-months tbody tr").First;
