@@ -115,7 +115,7 @@ input.narrow { width: 7.5em; }
 .action pre { margin: 0 0 12px; font: 12px/1.45 var(--mono); color: var(--mist); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; }
 .action pre.plain { font: 15px/1.5 var(--font); color: var(--mist); }
 .action .row { gap: 8px; }
-.action.done { opacity: .55; border-color: var(--graphite); }
+.action.done { border-color: var(--graphite); box-shadow: none; } /* not faded: its outcome must stay readable */
 .composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 10px; margin: 6px 0 16px; }
 .composer textarea { flex: 1; resize: none; max-height: 180px; background: transparent; border: 0; outline: none; padding: 8px 6px; }
 
