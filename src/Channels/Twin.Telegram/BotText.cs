@@ -15,7 +15,15 @@ public sealed class BotText
 
     public required string Start { get; init; }
     public required string Error { get; init; }
-    public required string VoiceNotYet { get; init; }
+    public required string VoiceOff { get; init; }
+
+    /// <summary>{0} is the limit in minutes.</summary>
+    public required string VoiceTooLong { get; init; }
+
+    public required string VoiceNotHeard { get; init; }
+
+    /// <summary>A voice message of someone else is only written down.</summary>
+    public required string VoiceForwarded { get; init; }
     public required string TextOnly { get; init; }
     public required string PictureTooLarge { get; init; }
 
@@ -93,8 +101,11 @@ public sealed class BotText
         LanguageName = "English",
         Start = "Hi, I'm Twin. Tell me what you need. /new starts a new conversation, /brief prepares your daily brief, /memories shows the facts to review, /reminders lists your next reminders, /documents your documents, /status whether everything works. You can also send me a .md or .txt file to keep it as a document, or a picture to ask about.",
         Error = "Something went wrong, please try again shortly.",
-        VoiceNotYet = "Voice messages will arrive with the voice pipeline (M3). For now, write to me.",
-        TextOnly = "I understand text, pictures (JPEG, PNG, WebP) and documents, not this kind of message.",
+        VoiceOff = "Voice messages are not set up on this installation: see \"Voice messages\" in the reference. For now, write to me.",
+        VoiceTooLong = "This voice message is too long: at most {0} minutes.",
+        VoiceNotHeard = "I did not hear any words. Try again, closer to the microphone.",
+        VoiceForwarded = "This one was forwarded, so I only wrote it down. Write to me if you want me to do something with it.",
+        TextOnly = "I understand text, voice messages, pictures (JPEG, PNG, WebP) and documents, not this kind of message.",
         PictureTooLarge = "This picture is too large: at most 3 MB. Send it as a photo, not as a file, and Telegram makes it smaller.",
         DocumentSaved = "Saved \"{0}\" as a document: you can now ask me about it.",
         DocumentUnreadPages = "Some pages are scans or pictures and were not read: {0}.",
@@ -165,8 +176,11 @@ public sealed class BotText
         LanguageName = "italiano",
         Start = "Ciao, sono Twin. Scrivimi cosa ti serve. /nuova apre una nuova conversazione, /brief ti prepara il brief della giornata, /ricordi ti mostra i fatti da rivedere, /promemoria elenca i prossimi promemoria, /documenti i tuoi documenti, /stato se tutto funziona. Puoi anche mandarmi un file .md o .txt da tenere come documento, o una foto su cui farmi domande.",
         Error = "Si è verificato un errore, riprova tra poco.",
-        VoiceNotYet = "I messaggi vocali arriveranno con la pipeline vocale (M3). Per ora scrivimi.",
-        TextOnly = "Capisco testo, immagini (JPEG, PNG, WebP) e documenti, non questo tipo di messaggio.",
+        VoiceOff = "I messaggi vocali non sono configurati su questa installazione: vedi \"Voice messages\" nella guida di riferimento. Per ora scrivimi.",
+        VoiceTooLong = "Questo vocale è troppo lungo: al massimo {0} minuti.",
+        VoiceNotHeard = "Non ho sentito parole. Riprova, più vicino al microfono.",
+        VoiceForwarded = "Questo vocale è inoltrato, quindi l'ho solo trascritto. Scrivimi se vuoi che ne faccia qualcosa.",
+        TextOnly = "Capisco testo, messaggi vocali, immagini (JPEG, PNG, WebP) e documenti, non questo tipo di messaggio.",
         PictureTooLarge = "Questa immagine è troppo grande: al massimo 3 MB. Mandala come foto, non come file, e Telegram la rimpicciolisce.",
         DocumentSaved = "Ho salvato \"{0}\" come documento: ora puoi farmi domande.",
         DocumentUnreadPages = "Alcune pagine sono scansioni o immagini e non le ho lette: {0}.",
@@ -237,8 +251,11 @@ public sealed class BotText
         LanguageName = "español",
         Start = "Hola, soy Twin. Dime qué necesitas. /new inicia una conversación nueva, /brief prepara tu resumen del día, /memories muestra los datos por revisar, /reminders lista tus próximos recordatorios, /documents tus documentos, /status si todo funciona. También puedes enviarme un archivo .md o .txt para guardarlo como documento, o una foto sobre la que preguntar.",
         Error = "Algo ha fallado, inténtalo de nuevo en un momento.",
-        VoiceNotYet = "Los mensajes de voz llegarán con la canalización de voz (M3). Por ahora, escríbeme.",
-        TextOnly = "Entiendo texto, imágenes (JPEG, PNG, WebP) y documentos, no este tipo de mensaje.",
+        VoiceOff = "Los mensajes de voz no están configurados en esta instalación: mira \"Voice messages\" en la guía de referencia. Por ahora, escríbeme.",
+        VoiceTooLong = "Este mensaje de voz es demasiado largo: {0} minutos como máximo.",
+        VoiceNotHeard = "No he oído palabras. Inténtalo de nuevo, más cerca del micrófono.",
+        VoiceForwarded = "Este mensaje es reenviado, así que solo lo he transcrito. Escríbeme si quieres que haga algo con él.",
+        TextOnly = "Entiendo texto, mensajes de voz, imágenes (JPEG, PNG, WebP) y documentos, no este tipo de mensaje.",
         PictureTooLarge = "Esta imagen es demasiado grande: 3 MB como máximo. Envíala como foto, no como archivo, y Telegram la reduce.",
         DocumentSaved = "He guardado «{0}» como documento: ya puedes preguntarme por él.",
         DocumentUnreadPages = "Algunas páginas son escaneos o imágenes y no las he leído: {0}.",
@@ -309,8 +326,11 @@ public sealed class BotText
         LanguageName = "français",
         Start = "Bonjour, je suis Twin. Dites-moi ce dont vous avez besoin. /new ouvre une nouvelle conversation, /brief prépare votre point de la journée, /memories montre les faits à vérifier, /reminders liste vos prochains rappels, /documents vos documents, /status si tout fonctionne. Vous pouvez aussi m'envoyer un fichier .md ou .txt à garder comme document, ou une photo sur laquelle me poser des questions.",
         Error = "Une erreur s'est produite, réessayez dans un instant.",
-        VoiceNotYet = "Les messages vocaux arriveront avec la chaîne vocale (M3). Pour l'instant, écrivez-moi.",
-        TextOnly = "Je comprends le texte, les images (JPEG, PNG, WebP) et les documents, pas ce type de message.",
+        VoiceOff = "Les messages vocaux ne sont pas configurés sur cette installation : voir « Voice messages » dans le guide de référence. Pour l'instant, écrivez-moi.",
+        VoiceTooLong = "Ce message vocal est trop long : {0} minutes au maximum.",
+        VoiceNotHeard = "Je n'ai entendu aucun mot. Réessayez, plus près du micro.",
+        VoiceForwarded = "Ce message est transféré, je l'ai donc seulement transcrit. Écrivez-moi si vous voulez que j'en fasse quelque chose.",
+        TextOnly = "Je comprends le texte, les messages vocaux, les images (JPEG, PNG, WebP) et les documents, pas ce type de message.",
         PictureTooLarge = "Cette image est trop grande : 3 Mo au maximum. Envoyez-la comme photo, pas comme fichier, et Telegram la réduira.",
         DocumentSaved = "J'ai enregistré « {0} » comme document : vous pouvez maintenant me poser des questions.",
         DocumentUnreadPages = "Certaines pages sont des scans ou des images et je ne les ai pas lues : {0}.",
@@ -381,8 +401,11 @@ public sealed class BotText
         LanguageName = "Deutsch",
         Start = "Hallo, ich bin Twin. Sag mir, was du brauchst. /new startet eine neue Unterhaltung, /brief bereitet deinen Tagesüberblick vor, /memories zeigt die zu prüfenden Fakten, /reminders listet deine nächsten Erinnerungen, /documents deine Dokumente, /status ob alles funktioniert. Du kannst mir auch eine .md- oder .txt-Datei schicken, die ich als Dokument behalte, oder ein Foto, zu dem du etwas fragen willst.",
         Error = "Etwas ist schiefgelaufen, bitte versuche es gleich noch einmal.",
-        VoiceNotYet = "Sprachnachrichten kommen mit der Sprach-Pipeline (M3). Schreib mir vorerst.",
-        TextOnly = "Ich verstehe Text, Bilder (JPEG, PNG, WebP) und Dokumente, aber nicht diese Art von Nachricht.",
+        VoiceOff = "Sprachnachrichten sind in dieser Installation nicht eingerichtet: siehe \"Voice messages\" in der Referenz. Schreib mir vorerst.",
+        VoiceTooLong = "Diese Sprachnachricht ist zu lang: höchstens {0} Minuten.",
+        VoiceNotHeard = "Ich habe keine Worte gehört. Versuch es noch einmal, näher am Mikrofon.",
+        VoiceForwarded = "Diese Nachricht ist weitergeleitet, deshalb habe ich sie nur aufgeschrieben. Schreib mir, wenn ich etwas damit tun soll.",
+        TextOnly = "Ich verstehe Text, Sprachnachrichten, Bilder (JPEG, PNG, WebP) und Dokumente, aber nicht diese Art von Nachricht.",
         PictureTooLarge = "Dieses Bild ist zu groß: höchstens 3 MB. Schick es als Foto statt als Datei, dann verkleinert Telegram es.",
         DocumentSaved = "„{0}“ wurde als Dokument gespeichert: Du kannst mich jetzt danach fragen.",
         DocumentUnreadPages = "Einige Seiten sind Scans oder Bilder und wurden nicht gelesen: {0}.",

@@ -3,7 +3,7 @@
 Every feature, setting and API route in one place. New here? Start with the [README](../README.md); to use Twin day to day read the
 [user guide](user-guide.md); to put it on a server read [deploy](deploy.md).
 
-**Contents:** [Run from source](#run-from-source) · [Telegram](#telegram) · [Email, calendar and tasks](#email-calendar-and-tasks) · [Local models](#local-models-twininference) · [Memory](#memory) · [Documents](#documents) · [Past conversations](#past-conversations) · [Desktop UI](#desktop-ui) · [Persona](#persona-alter-ego) · [Imports](#import-a-whatsapp-chat) · [Reminders](#reminders) · [Autonomy](#what-twin-may-do-on-its-own) · [Review queue](#review-queue-memory-candidates) · [API](#api) · [Tests and migrations](#tests-and-migrations)
+**Contents:** [Run from source](#run-from-source) · [Telegram](#telegram) · [Email, calendar and tasks](#email-calendar-and-tasks) · [Local models](#local-models-twininference) · [Memory](#memory) · [Voice messages](#voice-messages) · [Documents](#documents) · [Past conversations](#past-conversations) · [Desktop UI](#desktop-ui) · [Persona](#persona-alter-ego) · [Imports](#import-a-whatsapp-chat) · [Reminders](#reminders) · [Autonomy](#what-twin-may-do-on-its-own) · [Review queue](#review-queue-memory-candidates) · [API](#api) · [Tests and migrations](#tests-and-migrations)
 
 ## Run from source
 
@@ -212,6 +212,21 @@ With an e5 model the AppHost adds the `query: ` / `passage: ` prefixes and raise
 dotnet user-secrets set "Parameters:inference-api-key" "<another long random value>" --project src/Twin.AppHost
 ```
 The Brain handles one turn at a time per conversation and is meant to run as a single instance. Without embeddings facts are still saved; a background job computes the missing vectors when the service comes back, and recomputes them all after a model change.
+
+## Voice messages
+
+A voice message to the Telegram bot is written down on the machine where the bot runs, the bot shows the text after 🎤, then Twin answers it like a typed message: the same confirmations apply. Off by default. It needs two programs and a model, which you download:
+
+1. [FFmpeg](https://ffmpeg.org/download.html), to read Telegram's Opus audio.
+2. `whisper-cli` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp/releases) (on Windows `whisper-bin-x64.zip`; keep the `.dll` files next to it).
+3. A [Whisper model in ggml format](https://huggingface.co/ggerganov/whisper.cpp/tree/main): start with `ggml-small-q5_1.bin` (181 MB).
+
+Set `TWIN_VOICE_WHISPER` and `TWIN_VOICE_MODEL` in `.env` and run `scripts/up.ps1` again. From source the settings are `Voice:WhisperPath`, `Voice:ModelPath`, `Voice:FfmpegPath`, `Voice:Language`, `Voice:MaxSeconds` (300) and `Voice:TimeoutSeconds` (240). The container images do not include these programs.
+
+- **Which model.** Measured on the processor of a 4-core laptop, on three invented Italian messages read by a synthetic voice: `small-q5_1` took about 7 s for 4 s of speech and 18 s for 31 s; `large-v3-turbo-q5_0` (547 MB) took 35 s and 76 s. The small one gets a rare name or word wrong.
+- **Language.** The bot's own language is assumed. Set `TWIN_VOICE_LANGUAGE` if you speak another one; `auto` doubled the time of a short message.
+- **Forwarded voice messages** are written down and not answered: they are someone else's words.
+- Audio and text go through pipes and are never written to disk by Twin; the text stays in the conversation like any message. Telegram itself carries the audio, as with every message to a bot.
 
 ## Pictures
 

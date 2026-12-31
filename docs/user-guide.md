@@ -65,6 +65,10 @@ Remember/Discard are buttons. The conversation survives a restart. Reminders arr
 With a local model the reply appears as it is written. If something stops working (model, embeddings, a tool, the sign-in of a Google account, or the Brain itself) for
 two minutes in a row the bot tells you once, and again when it is back. A `.md`, `.txt`, `.docx` or `.pdf` file you send becomes a document. Send a photo or a screenshot, with a question as its caption if you like, and Twin tells you what it says.
 
+## Voice messages
+
+Speak to the bot: it writes down what it heard after 🎤, so a mistake is visible, then answers. Up to 5 minutes. A voice message you forward is only written down. It must be [set up first](reference.md#voice-messages).
+
 ## Pictures
 
 In the desktop app use the picture button next to the message box, or paste a screenshot, then ask: "when is this due?", "what does this error mean?". You can go on asking about the same picture for an hour.
@@ -79,6 +83,7 @@ cancelling a repeating one stops the whole series. They appear as a desktop noti
 
 - **To Claude** (only when configured): your messages, the recalled facts and persona lines marked for the cloud, and tool results.
   Pictures too. With `Twin:Provider=Local` nothing goes to Claude.
+- **Voice messages** are written down on the machine where the bot runs. The audio goes to no other service than Telegram, which carries it, and is not saved; the text is.
 - **Pictures** are never saved: the last one of a conversation stays in memory for an hour.
 - **Never to the cloud**: fact extraction, imports, conversation summaries and the Twin test run on the local model only.
 - **Embeddings** go to `Memory:EmbeddingEndpoint`; the Brain refuses to start if it is not on this machine unless you allow it.

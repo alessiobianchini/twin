@@ -30,6 +30,10 @@ builder.Services.AddHttpClient<BrainClient>((sp, http) =>
     .RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
 
+// Voice messages. Off unless Voice:WhisperPath and Voice:ModelPath are set.
+builder.Services.Configure<VoiceOptions>(builder.Configuration.GetSection(VoiceOptions.Section));
+builder.Services.AddSingleton<ISpeechToText, WhisperSpeechToText>();
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<TelegramBotService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TelegramBotService>());
