@@ -104,7 +104,7 @@ public static class EpisodeSummary
             .Where(block => block.TryGetProperty("type", out var type) && type.GetString() == "text")
             .Select(block => block.TryGetProperty("text", out var text) ? text.GetString() : null)
             .Where(text => !string.IsNullOrWhiteSpace(text) && !text.StartsWith("[Memoria di Twin]", StringComparison.Ordinal)
-                && !text.StartsWith(RecallHeader, StringComparison.Ordinal));
+                && !text.StartsWith(RecallHeader, StringComparison.Ordinal) && !Twin.Brain.Agent.Picture.IsNote(text));
         return string.Join("\n\n", texts).Trim();
     }
 }

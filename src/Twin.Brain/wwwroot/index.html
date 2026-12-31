@@ -55,6 +55,9 @@
         <div id="history-found" class="stack" hidden></div>
         <div id="log" class="log"></div>
         <form id="composer" class="composer glass">
+          <div id="picture" class="picture" hidden><img id="picture-shown" data-i18n-aria="chat.picture"><button type="button" id="picture-remove" class="btn ghost small" data-i18n="chat.picture.remove"></button></div>
+          <input id="picture-file" type="file" accept="image/*" hidden>
+          <button type="button" id="picture-add" class="btn ghost" data-i18n-aria="chat.picture.add" data-i18n-title="chat.picture.add"><span aria-hidden="true">🖼</span></button>
           <textarea id="input" rows="1" data-i18n-placeholder="chat.input.ph" data-i18n-aria="chat.input.aria"></textarea>
           <button class="btn primary" type="submit" id="send" data-i18n="chat.send"></button>
         </form>

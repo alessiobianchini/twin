@@ -63,7 +63,12 @@ Send your bot a message from a chat listed in `Telegram:AllowedChatIds` (others 
 conversation, `/brief` prepares the daily brief, `/reminders` (`/promemoria`) lists your next reminders with a cancel button, `/documents` (`/documenti`) your documents with a delete button, `/status` (`/stato`) which parts work, `/language en|it|es|fr|de` (`/lingua`) the language (shared with the desktop app), `/memories` (`/ricordi`) shows facts to review; Confirm/Cancel and
 Remember/Discard are buttons. The conversation survives a restart. Reminders arrive as messages and are re-sent if Telegram was down.
 With a local model the reply appears as it is written. If something stops working (model, embeddings, a tool, the sign-in of a Google account, or the Brain itself) for
-two minutes in a row the bot tells you once, and again when it is back. A `.md`, `.txt`, `.docx` or `.pdf` file you send becomes a document.
+two minutes in a row the bot tells you once, and again when it is back. A `.md`, `.txt`, `.docx` or `.pdf` file you send becomes a document. Send a photo or a screenshot, with a question as its caption if you like, and Twin tells you what it says.
+
+## Pictures
+
+In the desktop app use the picture button next to the message box, or paste a screenshot, then ask: "when is this due?", "what does this error mean?". You can go on asking about the same picture for an hour.
+After that Twin has forgotten it and asks for it again. The model you use must be able to see images; if it cannot, Twin says so.
 
 ## Reminders
 
@@ -73,7 +78,8 @@ cancelling a repeating one stops the whole series. They appear as a desktop noti
 ## Privacy: what leaves the machine
 
 - **To Claude** (only when configured): your messages, the recalled facts and persona lines marked for the cloud, and tool results.
-  With `Twin:Provider=Local` nothing goes to Claude.
+  Pictures too. With `Twin:Provider=Local` nothing goes to Claude.
+- **Pictures** are never saved: the last one of a conversation stays in memory for an hour.
 - **Never to the cloud**: fact extraction, imports, conversation summaries and the Twin test run on the local model only.
 - **Embeddings** go to `Memory:EmbeddingEndpoint`; the Brain refuses to start if it is not on this machine unless you allow it.
 - **Stored in Postgres, unencrypted**: facts, documents, summaries, persona, conversations, audit log. The linked mail accounts' tokens are encrypted.

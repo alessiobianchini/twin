@@ -46,7 +46,11 @@ public static class ConversationHistory
         else
         {
             // The user's words are the last text block; before it there can be the recalled facts.
-            shown = blocks.Any(b => b.Type == "tool_result") ? null : blocks.LastOrDefault(b => b.Type == "text").Text?.Trim();
+            shown = blocks.Any(b => b.Type == "tool_result") ? null : blocks.LastOrDefault(b => b.Type == "text" && !Picture.IsNote(b.Text)).Text?.Trim();
+            if (blocks.Any(b => Picture.IsNote(b.Text)))
+            {
+                shown = $"🖼 {shown}".Trim();
+            }
         }
 
         return string.IsNullOrEmpty(shown) || shown.StartsWith("[Twin]", StringComparison.Ordinal) ? null : shown;

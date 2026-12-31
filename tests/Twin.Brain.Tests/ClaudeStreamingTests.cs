@@ -61,6 +61,10 @@ public class ClaudeStreamingTests
         public static Func<CancellationToken, HttpContent> Sse(string body) =>
             _ => new StringContent(body, Encoding.UTF8, "text/event-stream");
 
+        /// <summary>The request is not valid for Claude.</summary>
+        public static Func<CancellationToken, HttpContent> Refuse() =>
+            _ => new StringContent("""{"type":"error","error":{"type":"invalid_request_error","message":"Could not process image"}}""", Encoding.UTF8, "application/json");
+
         /// <summary>The first events, then silence until the request is cancelled.</summary>
         public static Func<CancellationToken, HttpContent> ThenHang(string body) =>
             ct => new StreamContent(new HangingStream(Encoding.UTF8.GetBytes(body), ct)) { Headers = { { "Content-Type", "text/event-stream" } } };
@@ -82,7 +86,8 @@ public class ClaudeStreamingTests
                 };
             }
 
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = responses[Requests.Count - 1](cancellationToken) };
+            var content = responses[Requests.Count - 1](cancellationToken);
+            return new HttpResponseMessage(content.Headers.ContentType?.MediaType == "application/json" ? HttpStatusCode.BadRequest : HttpStatusCode.OK) { Content = content };
         }
     }
 
@@ -163,7 +168,7 @@ public class ClaudeStreamingTests
         }
     }
 
-    private static AgentService Agent(TwinDbContext db, FakeClaude claude, CountingSendTool tool, TurnContext context, bool localFallback = false)
+    private static AgentService Agent(TwinDbContext db, FakeClaude claude, CountingSendTool tool, TurnContext context, bool localFallback = false, RecentPictures? pictures = null)
     {
         var local = Options.Create(new LocalModelOptions { Provider = LocalModelProvider.OpenAICompatible, Endpoint = "http://localhost/v1", Model = "m" });
         var memory = Options.Create(new MemoryOptions());
@@ -176,7 +181,7 @@ public class ClaudeStreamingTests
             context, memory, Options.Create(new TwinOptions { Provider = ChatProvider.Claude }), TimeProvider.System,
             new ConversationLocks(), new PersonaStore(db, TimeProvider.System), NullLogger<AgentService>.Instance,
             localFallback ? new LocalChatFallback(chat, local) : null, null,
-            new AnthropicClient { ApiKey = "test", HttpClient = http, MaxRetries = 0 });
+            new AnthropicClient { ApiKey = "test", HttpClient = http, MaxRetries = 0 }, pictures: pictures);
     }
 
     private static TurnContext Listening(List<string> events) =>
@@ -285,6 +290,35 @@ public class ClaudeStreamingTests
 
         await using var check = database.NewContext();
         Assert.Empty(check.Messages.Where(m => m.Role == "assistant"));
+    }
+
+    [PostgresFact]
+    public async Task Claude_gets_a_picture_as_an_image_and_one_it_refuses_does_not_block_the_conversation()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var pictures = new RecentPictures(TimeProvider.System);
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        var claude = new FakeClaude(
+            FakeClaude.Sse(Start() + TextBlock(0, "A letter.") + End("end_turn")),
+            FakeClaude.Refuse(),
+            FakeClaude.Sse(Start() + TextBlock(0, "Hello.") + End("end_turn")));
+
+        async Task<Twin.Contracts.ChatResponse> SayAsync(Guid? id, string text, byte[]? image)
+        {
+            await using var db = database.NewContext();
+            return await Agent(db, claude, new CountingSendTool(), new TurnContext(), localFallback: true, pictures).ChatAsync(new ChatRequest(id, text, "test", image), default);
+        }
+
+        var first = await SayAsync(null, "What is it?", png);
+        var refused = await SayAsync(first.ConversationId, "And this?", png);
+        var after = await SayAsync(first.ConversationId, "Hello", null);
+
+        Assert.Equal("A letter.", first.Reply);
+        Assert.Contains("\"data\":\"" + Convert.ToBase64String(png) + "\"", claude.Requests[0]);
+        Assert.Contains("\"media_type\":\"image/png\"", claude.Requests[0]);
+        Assert.Equal(TurnText.For(null).NoPictures, refused.Reply);
+        Assert.Equal("Hello.", after.Reply);
+        Assert.DoesNotContain("media_type", claude.Requests[2]);
     }
 
     [PostgresFact]

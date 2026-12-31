@@ -15,7 +15,7 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// A chat message is at most 20,000 characters: nothing here needs a larger body.
+// A chat message is at most 20,000 characters: the few endpoints that need a larger body say so.
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 256 * 1024);
 
 builder.AddServiceDefaults();
@@ -207,6 +207,7 @@ builder.Services.AddScoped<ITwinTool, Twin.Brain.Reminders.ScheduleReminderTool>
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Reminders.ListRemindersTool>();
 builder.Services.AddScoped<ITwinTool, Twin.Brain.Reminders.CancelReminderTool>();
 builder.Services.AddSingleton<ConversationLocks>();
+builder.Services.AddSingleton<RecentPictures>();
 builder.Services.AddSingleton<ModelFailureStreak>();
 builder.Services.AddScoped<AgentService>();
 builder.Services.AddProblemDetails();
@@ -413,11 +414,15 @@ api.MapGet("/conversations/{id:guid}/messages", async (Guid id, TwinDbContext db
     await ConversationHistory.MessagesAsync(db, id, ct) is { } messages ? Results.Ok(messages) : Results.NotFound());
 
 // Waits for a turn that is still running, so it cannot write to a conversation that is gone.
-api.MapDelete("/conversations/{id:guid}", async (Guid id, TwinDbContext db, ConversationLocks locks, CancellationToken ct) =>
+api.MapDelete("/conversations/{id:guid}", async (Guid id, TwinDbContext db, ConversationLocks locks, RecentPictures pictures, CancellationToken ct) =>
 {
     using var turn = await locks.AcquireAsync(id, ct);
+    pictures.Forget(id);
     return await ConversationHistory.DeleteAsync(db, id, ct) ? Results.NoContent() : Results.NotFound();
 });
+
+// Room for the largest picture, which is a third longer in base64.
+var withPicture = new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(ChatLimits.MaxImageBytes * 4L / 3 + 256 * 1024);
 
 api.MapPost("/chat", async (ChatRequest request, AgentService agent, ModelFailureStreak failures, CancellationToken ct) =>
 {
@@ -438,7 +443,7 @@ api.MapPost("/chat", async (ChatRequest request, AgentService agent, ModelFailur
         app.Logger.LogError(ex, "The model did not answer");
         return Results.Problem(TurnFailure.Describe(ex, cancelled: false), statusCode: StatusCodes.Status503ServiceUnavailable);
     }
-});
+}).WithMetadata(withPicture);
 
 // The same turn as /chat, but the client sees each step as it happens. Closing the connection cancels the turn.
 api.MapPost("/chat/stream", async (HttpContext http, ChatRequest request, AgentService agent, TurnContext turn, ModelFailureStreak failures, CancellationToken ct) =>
@@ -476,7 +481,7 @@ api.MapPost("/chat/stream", async (HttpContext http, ChatRequest request, AgentS
     }
 
     return Results.Empty;
-});
+}).WithMetadata(withPicture);
 
 api.MapPost("/actions/{id:guid}/confirm", async (Guid id, AgentService agent, CancellationToken ct) =>
     await agent.ResolveActionAsync(id, confirmed: true, ct) is { } response ? Results.Ok(response) : Results.NotFound());
