@@ -39,6 +39,7 @@ public class VoiceTests
     [InlineData("", "it", "it")]
     [InlineData("", null, "auto")]
     [InlineData("", "--help", "auto")]
+    [InlineData("", "zz", "auto")]
     [InlineData("de", "it", "de")]
     public void The_language_of_the_settings_wins(string setting, string? asked, string used) =>
         Assert.Equal(used, new VoiceOptions { Language = setting }.LanguageFor(asked));

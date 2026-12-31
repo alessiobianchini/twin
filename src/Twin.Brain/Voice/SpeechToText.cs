@@ -27,9 +27,16 @@ public sealed class VoiceOptions
 
     public bool Enabled => !string.IsNullOrWhiteSpace(WhisperPath) && !string.IsNullOrWhiteSpace(ModelPath);
 
-    /// <summary>The language of the settings, else the one asked for (two letters), else "auto".</summary>
-    public string LanguageFor(string? asked) =>
-        !string.IsNullOrWhiteSpace(Language) ? Language : asked is { Length: 2 } && asked.All(char.IsAsciiLetterLower) ? asked : "auto";
+    /// <summary>The language of the settings, else the one asked for if Twin speaks it, else "auto". What a request says never reaches the command line.</summary>
+    public string LanguageFor(string? asked) => !string.IsNullOrWhiteSpace(Language) ? Language : asked switch
+    {
+        "en" => "en",
+        "it" => "it",
+        "es" => "es",
+        "fr" => "fr",
+        "de" => "de",
+        _ => "auto",
+    };
 }
 
 public interface ISpeechToText
