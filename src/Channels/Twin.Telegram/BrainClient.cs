@@ -42,6 +42,19 @@ public sealed class BrainClient(HttpClient http)
         throw new HttpRequestException("The Brain closed the stream before the answer was complete.");
     }
 
+    /// <summary>The words of a voice message; empty when none were heard, null when the Brain is not set up for voice.</summary>
+    public async Task<string?> TranscribeAsync(byte[] audio, string language, CancellationToken cancellationToken)
+    {
+        using var response = await http.PostAsync($"/api/voice?language={language}", new ByteArrayContent(audio), cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<VoiceText>(cancellationToken))!.Text;
+    }
+
     /// <summary>What Twin did without asking in the last <paramref name="hours"/> hours (the autonomy digest).</summary>
     public async Task<IReadOnlyList<DigestEntry>> GetDigestAsync(int hours, CancellationToken cancellationToken)
     {

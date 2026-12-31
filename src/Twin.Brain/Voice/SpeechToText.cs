@@ -3,8 +3,9 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
+using Twin.Contracts;
 
-namespace Twin.Telegram;
+namespace Twin.Brain.Voice;
 
 public sealed class VoiceOptions
 {
@@ -16,22 +17,24 @@ public sealed class VoiceOptions
     /// <summary>Path of a Whisper model in ggml format.</summary>
     public string ModelPath { get; set; } = "";
 
-    /// <summary>FFmpeg, which turns Telegram's Opus audio into the WAV that whisper.cpp reads.</summary>
+    /// <summary>FFmpeg, which turns a recording into the WAV that whisper.cpp reads.</summary>
     public string FfmpegPath { get; set; } = "ffmpeg";
 
-    /// <summary>The language spoken, for example "it", or "auto" (slower). Empty: the language of the bot.</summary>
+    /// <summary>The language spoken, for example "it", or "auto" (slower). Empty: the language of the bot or of the desktop app.</summary>
     public string Language { get; set; } = "";
-
-    public int MaxSeconds { get; set; } = 300;
 
     public int TimeoutSeconds { get; set; } = 240;
 
     public bool Enabled => !string.IsNullOrWhiteSpace(WhisperPath) && !string.IsNullOrWhiteSpace(ModelPath);
+
+    /// <summary>The language of the settings, else the one asked for (two letters), else "auto".</summary>
+    public string LanguageFor(string? asked) =>
+        !string.IsNullOrWhiteSpace(Language) ? Language : asked is { Length: 2 } && asked.All(char.IsAsciiLetterLower) ? asked : "auto";
 }
 
 public interface ISpeechToText
 {
-    /// <param name="audio">An Ogg Opus file, the format of Telegram voice messages.</param>
+    /// <param name="audio">A recording: Ogg (Telegram, Firefox), WebM (Chrome, Edge) or MP4 (Safari).</param>
     /// <param name="language">Two letters, or "auto".</param>
     /// <returns>What was said; empty when no words were heard.</returns>
     /// <exception cref="IOException">The audio could not be read.</exception>
@@ -41,14 +44,37 @@ public interface ISpeechToText
 /// <summary>Runs FFmpeg and whisper.cpp on this machine. Audio and text go through pipes, so neither is written to disk.</summary>
 public sealed partial class WhisperSpeechToText(IOptions<VoiceOptions> options) : ISpeechToText
 {
+    private readonly SemaphoreSlim _one = new(1); // it takes the whole processor: the next one waits
+
     public async Task<string> TranscribeAsync(byte[] audio, string language, CancellationToken cancellationToken)
+    {
+        var format = FormatOf(audio) ?? throw new IOException("This is not a recording Twin can read (Ogg, WebM or MP4).");
+        await _one.WaitAsync(cancellationToken);
+        try
+        {
+            return await TranscribeAsync(audio, format, language, cancellationToken);
+        }
+        finally
+        {
+            _one.Release();
+        }
+    }
+
+    /// <summary>FFmpeg's name of the format, by the first bytes. FFmpeg never guesses: some formats it knows are lists of other files to open.</summary>
+    public static string? FormatOf(ReadOnlySpan<byte> audio) =>
+        audio.StartsWith("OggS"u8) ? "ogg" :
+        audio.StartsWith((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3]) ? "matroska" :
+        audio.Length > 8 && audio[4..].StartsWith("ftyp"u8) ? "mov" :
+        null;
+
+    private async Task<string> TranscribeAsync(byte[] audio, string format, string language, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
 
         var wav = await RunAsync(settings.FfmpegPath,
-            ["-hide_banner", "-loglevel", "error", "-f", "ogg", "-i", "pipe:0", "-t", $"{settings.MaxSeconds}", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", "-f", "wav", "pipe:1"], audio, limit.Token);
+            ["-hide_banner", "-loglevel", "error", "-f", format, "-i", "pipe:0", "-t", $"{VoiceLimits.MaxSeconds}", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", "-f", "wav", "pipe:1"], audio, limit.Token);
         // Not "-sns" (no sound notes): with it, silence comes out as an invented word instead of a note that Clean drops.
         var text = await RunAsync(settings.WhisperPath,
             ["-m", settings.ModelPath, "-l", language, "-f", "-", "-otxt", "-of", "-", "-nt", "-np"], wav, limit.Token);

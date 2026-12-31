@@ -55,7 +55,11 @@ public sealed class E2EFixture : IAsyncLifetime
         }
 
         _playwright = await Playwright.CreateAsync();
-        Browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        Browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Headless = true,
+            Args = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], // a microphone that beeps
+        });
     }
 
     public async Task DisposeAsync()

@@ -10,23 +10,27 @@ using Telegram.Bot;
 namespace Twin.Telegram.Tests;
 
 /// <summary>Stands for Telegram, with one message waiting, and for the Brain.</summary>
-internal sealed class FakeServers(string message) : HttpMessageHandler
+/// <param name="said">What the Brain hears in a voice message; null: it is not set up for voice.</param>
+internal sealed class FakeServers(string message, string? said = null) : HttpMessageHandler
 {
     private int _updates;
 
     public TaskCompletionSource<JsonElement> Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>The query of the voice request and the audio in it.</summary>
+    public (string Query, byte[] Audio)? Heard { get; private set; }
+
     private readonly Channel<string> _sent = Channel.CreateUnbounded<string>();
 
     /// <summary>The next text the bot sends to the chat.</summary>
     public async Task<string> NextSentAsync() => await _sent.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(20));
 
-    public TelegramBotService NewBot(VoiceOptions? voice = null, ISpeechToText? speech = null)
+    public TelegramBotService NewBot()
     {
         var services = new ServiceCollection();
         services.AddScoped(_ => new BrainClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new Uri("http://brain") }));
         return new TelegramBotService(new TelegramBotClient("1:invented", new HttpClient(this, disposeHandler: false)),
             services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), Options.Create(new TelegramOptions { AllowedChatIds = "1" }),
-            Options.Create(voice ?? new VoiceOptions()), speech ?? new WhisperSpeechToText(Options.Create(new VoiceOptions())), TimeProvider.System, NullLogger<TelegramBotService>.Instance);
+            TimeProvider.System, NullLogger<TelegramBotService>.Instance);
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -38,6 +42,9 @@ internal sealed class FakeServers(string message) : HttpMessageHandler
             case "/api/chat/stream":
                 Asked.TrySetResult(JsonDocument.Parse(body).RootElement.Clone());
                 return Text("event: done\ndata: {\"conversationId\":\"01a2c715-dfe7-77a9-935d-6225df08b00f\",\"reply\":\"An invoice\",\"pendingActions\":[]}\n\n", "text/event-stream");
+            case "/api/voice":
+                Heard = (request.RequestUri.Query, await request.Content!.ReadAsByteArrayAsync(cancellationToken));
+                return said is null ? new(HttpStatusCode.Conflict) : Text(JsonSerializer.Serialize(new { text = said }));
             case "/api/settings/language":
                 return Text("""{"language":"en"}""");
             case var p when p.StartsWith("/file/", StringComparison.Ordinal):

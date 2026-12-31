@@ -66,7 +66,7 @@ public class MorningBriefPollerTests
         var scopes = services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
         var options = Options.Create(new TelegramOptions { AllowedChatIds = "1" });
         var client = new TelegramBotClient("1:invented", new HttpClient(_servers, disposeHandler: false));
-        var bot = new TelegramBotService(client, scopes, options, Options.Create(new VoiceOptions()), new WhisperSpeechToText(Options.Create(new VoiceOptions())), _clock, NullLogger<TelegramBotService>.Instance);
+        var bot = new TelegramBotService(client, scopes, options, _clock, NullLogger<TelegramBotService>.Instance);
         return new MorningBriefPoller(scopes, bot, options, _clock, NullLogger<MorningBriefPoller>.Instance);
     }
 

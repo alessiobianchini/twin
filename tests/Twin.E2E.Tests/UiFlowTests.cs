@@ -349,6 +349,38 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
     });
 
     [E2EFact]
+    public Task What_is_said_lands_in_the_message_box() => RunAsync("microphone", async page =>
+    {
+        byte[] audio = [];
+        await page.RouteAsync("**/api/voice*", route =>
+        {
+            audio = route.Request.PostDataBuffer ?? [];
+            return route.FulfillAsync(new RouteFulfillOptions { ContentType = "application/json", Body = route.Request.Method == "GET" ? """{"enabled":true,"maxSeconds":300}""" : """{"text":"call the dentist"}""" });
+        });
+        await SignInAsync(page);
+        var mic = page.Locator("#mic");
+        await page.Locator("#input").FillAsync("Tomorrow");
+        await mic.ClickAsync();
+        await Assertions.Expect(mic).ToHaveAttributeAsync("aria-pressed", "true");
+        await page.WaitForTimeoutAsync(500);
+        await mic.ClickAsync();
+
+        await Assertions.Expect(page.Locator("#input")).ToHaveValueAsync("Tomorrow call the dentist");
+        await Assertions.Expect(mic).ToHaveAttributeAsync("aria-pressed", "false");
+        await Assertions.Expect(page.Locator(".msg.me")).ToHaveCountAsync(0); // read it first, then send it
+        Assert.Equal([0x1A, 0x45, 0xDF, 0xA3], audio[..4]); // WebM
+    });
+
+    [E2EFact]
+    public Task Without_a_speech_model_there_is_no_microphone() => RunAsync("no-microphone", async page =>
+    {
+        var asked = page.WaitForResponseAsync("**/api/voice");
+        await SignInAsync(page);
+        Assert.Equal(200, (await asked).Status);
+        await Assertions.Expect(page.Locator("#mic")).ToBeHiddenAsync();
+    });
+
+    [E2EFact]
     public Task Status_shows_what_the_replies_took() => RunAsync("usage", async page =>
     {
         await SignInAsync(page);
