@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.RegularExpressions;
 using Twin.Brain.Documents;
 
 namespace Twin.Brain.Memory;
@@ -8,13 +9,16 @@ namespace Twin.Brain.Memory;
 public sealed record ProfileResult(string Url, bool Ok, string Message, string? Text);
 
 /// <summary>
-/// Reads public profile pages the user gave. Reading is limited to public https pages: the connection itself refuses non-public
-/// addresses (so a redirect or a DNS trick cannot reach the user's network), size and time are capped, and nothing is sent but a GET.
+/// Reads public pages: profiles the user gave, and pages for the read_page tool. Reading is limited to public https pages: the
+/// connection itself refuses non-public addresses (so a redirect or a DNS trick cannot reach the user's network), size and time are capped, and nothing is sent but a GET.
 /// </summary>
 public sealed class ProfileFetcher(IHttpClientFactory httpClientFactory, IPageRenderer? renderer = null)
 {
     public const string HttpClientName = "profiles";
     private const int MaxBytes = 2_000_000;
+    private const int ProfileMaxChars = 20_000;
+    private const int PageMaxChars = 200_000;
+    private static readonly TimeSpan PdfTimeout = TimeSpan.FromSeconds(60);
 
     /// <summary>A page with less text than this is tried again with its scripts run, when a browser is configured.</summary>
     private const int ThinPageChars = 200;
@@ -112,44 +116,83 @@ public sealed class ProfileFetcher(IHttpClientFactory httpClientFactory, IPageRe
             }
             else
             {
-                var body = await ReadBodyAsync(http, link.Uri!.ToString(), "text/html,text/plain;q=0.8,application/pdf;q=0.5", allowPdf: true, ct);
-                if (body is null)
-                {
-                    return new(rawUrl, false, "The page did not answer, needs a login, or is not text.", null);
-                }
-
-                if (body.Value.Type == "application/pdf")
-                {
-                    // A CV published as a PDF: read with the same extractor as the documents. A PDF cut at the size cap is not valid and fails.
-                    try
-                    {
-                        text = (await DocumentReader.ReadTextAsync("cv.pdf", new MemoryStream(body.Value.Bytes), ct)).Text;
-                    }
-                    catch (IOException ex)
-                    {
-                        return new(rawUrl, false, ex.Message, null);
-                    }
-                }
-                else
-                {
-                    text = ProfileLinks.HtmlToText(Encoding.UTF8.GetString(body.Value.Bytes));
-                    if (text.Length < ThinPageChars && renderer is not null && await renderer.RenderAsync(link.Uri!, ct) is { } rendered)
-                    {
-                        var renderedText = ProfileLinks.HtmlToText(rendered);
-                        text = renderedText.Length > text.Length ? renderedText : text;
-                    }
-                }
+                return await ReadPageAsync(http, rawUrl, link.Uri!, "Twin-profile-import", ProfileMaxChars, ct);
             }
 
-            return string.IsNullOrWhiteSpace(text) || text.Length < 20
-                ? new(rawUrl, false, "The page has no readable text (it may need JavaScript or a login).", null)
-                : new(rawUrl, true, $"{text.Length:N0} characters read.", text);
+            return Result(rawUrl, text);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (IsUnreachable(ex, ct))
         {
-            return new(rawUrl, false, ex is HttpRequestException { Message: var m } && m.Contains("public website") ? "That address is not a public website." : "The page could not be reached.", null);
+            return Unreachable(rawUrl, ex);
         }
     }
+
+    /// <summary>Reads any public page as text, also of the sites <see cref="FetchAsync"/> treats as profiles.</summary>
+    public async Task<ProfileResult> FetchPageAsync(Uri page, CancellationToken ct)
+    {
+        if (ProfileLinks.PublicPageProblem(page) is { } problem)
+        {
+            return new(page.AbsoluteUri, false, problem, null);
+        }
+
+        try
+        {
+            return await ReadPageAsync(httpClientFactory.CreateClient(HttpClientName), page.AbsoluteUri, page, "Twin", PageMaxChars, ct);
+        }
+        catch (Exception ex) when (IsUnreachable(ex, ct))
+        {
+            return Unreachable(page.AbsoluteUri, ex);
+        }
+    }
+
+    private async Task<ProfileResult> ReadPageAsync(HttpClient http, string rawUrl, Uri page, string userAgent, int maxChars, CancellationToken ct)
+    {
+        var body = await ReadBodyAsync(http, page.AbsoluteUri, "text/html,text/plain;q=0.8,application/pdf;q=0.5", allowPdf: true, ct, userAgent);
+        if (body is null)
+        {
+            return new(rawUrl, false, "The page did not answer, needs a login, or is not text.", null);
+        }
+
+        string text;
+        if (body.Value.Type == "application/pdf")
+        {
+            // A CV published as a PDF: read with the same extractor as the documents. A PDF cut at the size cap is not valid and fails.
+            try
+            {
+                text = (await Task.Run(() => DocumentReader.ReadTextAsync("page.pdf", new MemoryStream(body.Value.Bytes), ct), ct).WaitAsync(PdfTimeout, ct)).Text;
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException)
+            {
+                return new(rawUrl, false, ex is TimeoutException ? "Reading the PDF took too long." : ex.Message, null);
+            }
+        }
+        else
+        {
+            text = ProfileLinks.HtmlToText(Encoding.UTF8.GetString(body.Value.Bytes), maxChars);
+            if (text.Length < ThinPageChars && renderer is not null && await renderer.RenderAsync(page, ct) is { } rendered)
+            {
+                var renderedText = ProfileLinks.HtmlToText(rendered, maxChars);
+                text = renderedText.Length > text.Length ? renderedText : text;
+            }
+        }
+
+        return Result(rawUrl, text);
+    }
+
+    private static ProfileResult Result(string rawUrl, string text) =>
+        string.IsNullOrWhiteSpace(text) || text.Length < 20
+            ? new(rawUrl, false, "The page has no readable text (it may need JavaScript or a login).", null)
+            : new(rawUrl, true, $"{text.Length:N0} characters read.", text);
+
+    private static bool IsUnreachable(Exception ex, CancellationToken ct) =>
+        ex is HttpRequestException or IOException or RegexMatchTimeoutException || (ex is OperationCanceledException && !ct.IsCancellationRequested);
+
+    private static ProfileResult Unreachable(string rawUrl, Exception ex) => new(rawUrl, false, ex switch
+    {
+        HttpRequestException { Message: var m } when m.Contains("public website") => "That address is not a public website.",
+        RegexMatchTimeoutException => "The page is built in a way that cannot be read.",
+        _ => "The page could not be reached.",
+    }, null);
 
     private static string? GitLabUserId(string usersJson)
     {
@@ -163,11 +206,11 @@ public sealed class ProfileFetcher(IHttpClientFactory httpClientFactory, IPageRe
     private static async Task<string?> GetAsync(HttpClient http, string url, string accept, CancellationToken ct) =>
         await ReadBodyAsync(http, url, accept, allowPdf: false, ct) is { } body ? Encoding.UTF8.GetString(body.Bytes) : null;
 
-    private static async Task<(string Type, byte[] Bytes)?> ReadBodyAsync(HttpClient http, string url, string accept, bool allowPdf, CancellationToken ct)
+    private static async Task<(string Type, byte[] Bytes)?> ReadBodyAsync(HttpClient http, string url, string accept, bool allowPdf, CancellationToken ct, string userAgent = "Twin-profile-import")
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.TryAddWithoutValidation("Accept", accept);
-        request.Headers.TryAddWithoutValidation("User-Agent", "Twin-profile-import");
+        request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode)
         {

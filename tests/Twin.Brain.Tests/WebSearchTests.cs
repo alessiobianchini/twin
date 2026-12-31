@@ -34,7 +34,7 @@ public class WebSearchTests
     }
 
     private static Task<ToolDispatchResult> SearchAsync(FakeSearx server, object input) =>
-        new ToolDispatcher([new SearchWebTool(server, Options.Create(new WebSearchOptions { Endpoint = "http://searx.test/" }))], new ToolPolicy())
+        new ToolDispatcher([new SearchWebTool(server, Options.Create(new WebSearchOptions { Endpoint = "http://searx.test/" }), new KnownPages(TimeProvider.System))], new ToolPolicy())
             .DispatchAsync("search_web", JsonSerializer.SerializeToElement(input).EnumerateObject().ToDictionary(p => p.Name, p => p.Value), false, default);
 
     [Fact]

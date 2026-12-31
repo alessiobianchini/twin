@@ -78,7 +78,7 @@ After that Twin has forgotten it and asks for it again. The model you use must b
 
 ## Web search
 
-When it is [set up](reference.md#web-search), ask about something current: "what time does the museum close on Sunday?", "is there news about...?". Twin gives the address of the pages it used: open them when the answer matters, because it reads only the extracts of the search engines.
+When it is [set up](reference.md#web-search), ask about something current: "what time does the museum close on Sunday?", "is there news about...?". Twin gives the address of the pages it used: open them when the answer matters. It reads the extracts of the search engines and, when they are not enough, the page itself. You can also write an address and ask about it: "summarise https://...".
 
 ## Reminders
 
@@ -90,7 +90,7 @@ cancelling a repeating one stops the whole series. They appear as a desktop noti
 - **To Claude** (only when configured): your messages, the recalled facts and persona lines marked for the cloud, and tool results.
   Pictures too. With `Twin:Provider=Local` nothing goes to Claude.
 - **Voice messages** are written down on the machine where Twin runs. The audio goes to no other service than Telegram, which carries what you send to the bot, and is not saved; the text is.
-- **Web search** (only when set up): the words Twin searches go to public search engines. It is told to leave private details out; you can check every search in Activity.
+- **Web search** (only when set up): the words Twin searches go to public search engines, and the sites of the pages it opens see your internet address. It is told to leave private details out; you can check every search and page in Activity.
 - **Pictures** are never saved: the last one of a conversation stays in memory for an hour.
 - **Never to the cloud**: fact extraction, imports, conversation summaries and the Twin test run on the local model only.
 - **Embeddings** go to `Memory:EmbeddingEndpoint`; the Brain refuses to start if it is not on this machine unless you allow it.

@@ -15,6 +15,9 @@ public static partial class ProfileLinks
 {
     public const int MaxLinks = 10;
 
+    /// <summary>A stranger wrote the page: one built to keep the expressions busy must not hold the turn.</summary>
+    private const int MatchTimeoutMs = 2000;
+
     // Sites that show a profile only to signed-in visitors and forbid automated reading: Twin does not try. Their own data export is the way in.
     private static readonly string[] LoginWalled =
     [
@@ -29,22 +32,12 @@ public static partial class ProfileLinks
             return new(ProfileKind.Invalid, null, null, "Not a valid link.");
         }
 
-        if (uri.Scheme != Uri.UriSchemeHttps)
+        if (PublicPageProblem(uri) is { } problem)
         {
-            return new(ProfileKind.Invalid, null, null, "Only https links are read.");
-        }
-
-        if (!string.IsNullOrEmpty(uri.UserInfo) || (uri.Port != 443 && !uri.IsDefaultPort))
-        {
-            return new(ProfileKind.Invalid, null, null, "Links with credentials or a custom port are not read.");
+            return new(ProfileKind.Invalid, null, null, problem);
         }
 
         var host = uri.IdnHost.ToLowerInvariant();
-        if (host == "localhost" || !host.Contains('.') || IPAddress.TryParse(host, out _))
-        {
-            return new(ProfileKind.Invalid, null, null, "Only public websites are read.");
-        }
-
         if (LoginWalled.Any(d => host == d || host.EndsWith("." + d, StringComparison.Ordinal)))
         {
             return new(ProfileKind.NeedsLogin, uri, null,
@@ -86,6 +79,24 @@ public static partial class ProfileLinks
         }
 
         return new(ProfileKind.Web, uri, null, null);
+    }
+
+    /// <summary>Why an address is not one of a public website, or null. The connection checks again where the name leads.</summary>
+    public static string? PublicPageProblem(Uri uri)
+    {
+        if (uri.Scheme != Uri.UriSchemeHttps)
+        {
+            return "Only https links are read.";
+        }
+
+        if (!string.IsNullOrEmpty(uri.UserInfo) || (uri.Port != 443 && !uri.IsDefaultPort))
+        {
+            return "Links with credentials or a custom port are not read.";
+        }
+
+        return uri.IdnHost.Equals("localhost", StringComparison.OrdinalIgnoreCase) || !uri.IdnHost.Contains('.') || IPAddress.TryParse(uri.IdnHost, out _)
+            ? "Only public websites are read."
+            : null;
     }
 
     private static readonly HashSet<string> GitLabReserved = new(StringComparer.OrdinalIgnoreCase)
@@ -287,22 +298,22 @@ public static partial class ProfileLinks
     [GeneratedRegex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")]
     private static partial Regex GitHubUserName();
 
-    [GeneratedRegex("<title[^>]*>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex("<title[^>]*>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline, MatchTimeoutMs)]
     private static partial Regex TitleTag();
 
-    [GeneratedRegex("<meta[^>]+name=[\"']description[\"'][^>]+content=[\"'](.*?)[\"']", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex("<meta[^>]+name=[\"']description[\"'][^>]+content=[\"'](.*?)[\"']", RegexOptions.IgnoreCase | RegexOptions.Singleline, MatchTimeoutMs)]
     private static partial Regex MetaDescription();
 
-    [GeneratedRegex("<meta[^>]+property=[\"']og:description[\"'][^>]+content=[\"'](.*?)[\"']", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex("<meta[^>]+property=[\"']og:description[\"'][^>]+content=[\"'](.*?)[\"']", RegexOptions.IgnoreCase | RegexOptions.Singleline, MatchTimeoutMs)]
     private static partial Regex MetaOgDescription();
 
-    [GeneratedRegex("<(script|style|noscript|svg|head)\\b.*?</\\1>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex("<(script|style|noscript|svg|head)\\b.*?</\\1>", RegexOptions.IgnoreCase | RegexOptions.Singleline, MatchTimeoutMs)]
     private static partial Regex ScriptsAndStyles();
 
-    [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline)]
+    [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline, MatchTimeoutMs)]
     private static partial Regex Comments();
 
-    [GeneratedRegex("<[^>]+>")]
+    [GeneratedRegex("<[^>]+>", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Tags();
 
     [GeneratedRegex("\\s+")]

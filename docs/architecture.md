@@ -96,7 +96,7 @@ Rules that shape it:
 | Persona versions | Postgres | Lines marked local-only never go to Claude |
 | Audit log | Postgres; inputs a tool marks sensitive (a fact's text) are not stored | No |
 | Mail, calendar, tasks | Not stored: fetched on demand through Microsoft Graph / Google | Results go to the model that reads them |
-| Web searches (off by default) | Postgres (audit log and conversation) | The words searched go to public search engines through a local SearXNG |
+| Web searches (off by default) | Postgres (audit log and conversation) | The words searched go to public search engines through a local SearXNG; a page Twin opens sees the address of the machine |
 | Account tokens | `productivitydb`, encrypted | No |
 | API keys | `.env` / environment only | No |
 
