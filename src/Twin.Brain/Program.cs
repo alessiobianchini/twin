@@ -145,7 +145,7 @@ if (builder.Configuration.GetSection($"{McpOptions.Section}:{nameof(McpOptions.S
     builder.Services.AddScoped<ITwinTool, Twin.Brain.Documents.ReadAttachmentTool>(); // the accounts server fetches the file
 }
 
-// Web search. Off unless WebSearch:Enabled: the words searched leave the machine.
+// Web search and reading pages. Off unless WebSearch:Enabled: the words searched and the pages opened are seen outside the machine.
 var webSearch = builder.Configuration.GetSection(Twin.Brain.Web.WebSearchOptions.Section);
 builder.Services.Configure<Twin.Brain.Web.WebSearchOptions>(webSearch);
 if (webSearch.GetValue<bool>(nameof(Twin.Brain.Web.WebSearchOptions.Enabled)))
@@ -153,7 +153,9 @@ if (webSearch.GetValue<bool>(nameof(Twin.Brain.Web.WebSearchOptions.Enabled)))
 #pragma warning disable EXTEXP0001
     builder.Services.AddHttpClient(Twin.Brain.Web.SearchWebTool.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20)).RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
+    builder.Services.AddSingleton<Twin.Brain.Web.KnownPages>();
     builder.Services.AddSingleton<ITwinTool, Twin.Brain.Web.SearchWebTool>();
+    builder.Services.AddScoped<ITwinTool, Twin.Brain.Web.ReadPageTool>();
 }
 
 builder.Services.AddScoped<ITwinTool, ForgetTool>();
