@@ -69,7 +69,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
     }
 
     [McpServerTool(Name = "create_event", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
-    [Description("Creates an event in the calendar of one linked Google account. It invites nobody. For tomorrow or a weekday, get the current date first.")]
+    [Description("Creates an event in the calendar of one linked account. It invites nobody. For tomorrow or a weekday, get the current date first.")]
     public async Task<string> CreateEventAsync(
         [Description("Title.")] string subject,
         [Description("Start in the user's time zone, yyyy-MM-ddTHH:mm.")] string start,
@@ -87,17 +87,17 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         var endUtc = end is null ? startUtc + DefaultEventLength : ParseLocalTime(end, nameof(end));
         RequireOrder(startUtc, endUtc);
 
-        var (target, writer) = await CalendarWriterAsync(account, cancellationToken);
+        var (target, provider) = await WriteTargetAsync(account, cancellationToken);
         await CallAsync(target, async () =>
         {
-            await writer.CreateEventAsync(subject, startUtc, endUtc, location, cancellationToken);
+            await provider.CreateEventAsync(subject, startUtc, endUtc, location, cancellationToken);
             return true;
         });
         return $"Event '{subject}' created in '{target.Name}': {Local(startUtc)} to {Local(endUtc)}.";
     }
 
     [McpServerTool(Name = "move_event", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = true)]
-    [Description("Moves an event of a linked Google account to another time. Get its id and title from list_events first.")]
+    [Description("Moves an event of a linked account to another time. Get its id and title from list_events first.")]
     public async Task<string> MoveEventAsync(
         [Description("Event id, as returned by list_events.")] string id,
         [Description("Current title, exactly as returned by list_events: the user sees it when asked to confirm.")] string subject,
@@ -109,8 +109,8 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         var startUtc = ParseLocalTime(start, nameof(start));
         DateTimeOffset? newEnd = end is null ? null : ParseLocalTime(end, nameof(end));
 
-        var (target, writer) = await CalendarWriterAsync(account, cancellationToken);
-        var current = await OwnEventAsync(target, writer, id, subject, cancellationToken);
+        var (target, provider) = await WriteTargetAsync(account, cancellationToken);
+        var current = await OwnEventAsync(target, provider, id, subject, cancellationToken);
         if (current.IsAllDay)
         {
             throw new McpException("This is an all-day event: the user must move it in the calendar app.");
@@ -120,14 +120,14 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         RequireOrder(startUtc, endUtc);
         await CallAsync(target, async () =>
         {
-            await writer.MoveEventAsync(id, startUtc, endUtc, cancellationToken);
+            await provider.MoveEventAsync(id, startUtc, endUtc, cancellationToken);
             return true;
         });
         return $"Event '{subject}' moved in '{target.Name}': {Local(startUtc)} to {Local(endUtc)}.";
     }
 
     [McpServerTool(Name = "cancel_event", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = true)]
-    [Description("Deletes one event of a linked Google account. Get its id, title and start from list_events first.")]
+    [Description("Deletes one event of a linked account. Get its id, title and start from list_events first.")]
     public async Task<string> CancelEventAsync(
         [Description("Event id, as returned by list_events.")] string id,
         [Description("Title, exactly as returned by list_events: the user sees it when asked to confirm.")] string subject,
@@ -135,8 +135,8 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         [Description("Account. Required when several accounts are linked.")] string? account = null,
         CancellationToken cancellationToken = default)
     {
-        var (target, writer) = await CalendarWriterAsync(account, cancellationToken);
-        var current = await OwnEventAsync(target, writer, id, subject, cancellationToken);
+        var (target, provider) = await WriteTargetAsync(account, cancellationToken);
+        var current = await OwnEventAsync(target, provider, id, subject, cancellationToken);
 
         // Several events can share a title, a weekly one for instance: the day the user read must be the right one too.
         var actual = Local(current.Start);
@@ -147,16 +147,16 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
 
         await CallAsync(target, async () =>
         {
-            await writer.CancelEventAsync(id, cancellationToken);
+            await provider.CancelEventAsync(id, cancellationToken);
             return true;
         });
         return $"Event '{subject}' of {actual} deleted from '{target.Name}'.";
     }
 
     /// <summary>The event, once it is known to be the one the user read about and nobody else's.</summary>
-    private async Task<EventDetail> OwnEventAsync(AccountInfo target, ICalendarWriter writer, string id, string subject, CancellationToken cancellationToken)
+    private async Task<EventDetail> OwnEventAsync(AccountInfo target, IProductivityProvider provider, string id, string subject, CancellationToken cancellationToken)
     {
-        var current = await CallAsync(target, () => writer.GetEventAsync(id, cancellationToken));
+        var current = await CallAsync(target, () => provider.GetEventAsync(id, cancellationToken));
         if (!string.Equals(current.Subject.Trim(), subject.Trim(), StringComparison.Ordinal))
         {
             throw new McpException("The event with this id has another title, so nothing was changed. Call list_events again and use the id and title it returns.");
@@ -322,8 +322,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         [Description("Account to send from. Required when several accounts are linked.")] string? account = null,
         CancellationToken cancellationToken = default)
     {
-        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
-        var provider = await registry.GetProviderAsync(target, cancellationToken);
+        var (target, provider) = await WriteTargetAsync(account, cancellationToken);
         await CallAsync(target, async () =>
         {
             await provider.SendEmailAsync(to, subject, body, cancellationToken);
@@ -352,7 +351,7 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
     }
 
     [McpServerTool(Name = "draft_reply", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Saves an answer to an email as a draft in its own conversation, in a linked Google account. Nothing is sent.")]
+    [Description("Saves an answer to an email as a draft in its own conversation. Nothing is sent.")]
     public async Task<string> DraftReplyAsync(
         [Description("Id of the email to answer, as returned by list_emails or search_emails.")] string id,
         [Description("Address the answer goes to: the sender's. The user sees it when asked to confirm.")] string to,
@@ -362,14 +361,9 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         CancellationToken cancellationToken = default)
     {
         var (target, provider) = await ReplyProviderAsync(id, to, subject, account, cancellationToken);
-        if (provider is not IDraftWriter writer)
-        {
-            throw NoDrafts(target);
-        }
-
         await CallAsync(target, async () =>
         {
-            await writer.DraftReplyAsync(id, body, cancellationToken);
+            await provider.DraftReplyAsync(id, body, cancellationToken);
             return true;
         });
         return $"Reply to {to} saved as a draft in '{target.Name}', not sent.";
@@ -395,11 +389,8 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         return (target, provider);
     }
 
-    private static McpException NoDrafts(AccountInfo target) =>
-        new($"Twin can save drafts only in Google mailboxes for now: '{target.Name}' is a {target.Provider} account.");
-
     [McpServerTool(Name = "create_draft", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Saves a plain-text email as a draft in the mailbox of one linked Google account. Nothing is sent: the user finishes and sends it from Gmail.")]
+    [Description("Saves a plain-text email as a draft in the mailbox of one linked account. Nothing is sent: the user finishes and sends it from the mail app.")]
     public async Task<string> CreateDraftAsync(
         [Description("Subject.")] string subject,
         [Description("Plain-text body.")] string body,
@@ -407,15 +398,10 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         [Description("Account. Required when several accounts are linked.")] string? account = null,
         CancellationToken cancellationToken = default)
     {
-        var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
-        if (await registry.GetProviderAsync(target, cancellationToken) is not IDraftWriter writer)
-        {
-            throw NoDrafts(target);
-        }
-
+        var (target, provider) = await WriteTargetAsync(account, cancellationToken);
         await CallAsync(target, async () =>
         {
-            await writer.CreateDraftAsync(to, subject, body, cancellationToken);
+            await provider.CreateDraftAsync(to, subject, body, cancellationToken);
             return true;
         });
         return $"Draft '{subject}' saved in '{target.Name}', not sent.";
@@ -530,12 +516,10 @@ public sealed class ProductivityTools(IAccountRegistry registry, IOptions<Produc
         return [.. results];
     }
 
-    private async Task<(AccountInfo Account, ICalendarWriter Writer)> CalendarWriterAsync(string? account, CancellationToken cancellationToken)
+    private async Task<(AccountInfo Account, IProductivityProvider Provider)> WriteTargetAsync(string? account, CancellationToken cancellationToken)
     {
         var target = AccountSelector.ForWrite(await registry.ListAsync(cancellationToken), account);
-        return await registry.GetProviderAsync(target, cancellationToken) is ICalendarWriter writer
-            ? (target, writer)
-            : throw new McpException($"Twin can change only Google calendars for now: '{target.Name}' is a {target.Provider} account, whose calendar it can only read.");
+        return (target, await registry.GetProviderAsync(target, cancellationToken));
     }
 
     /// <summary>Runs one provider call; a failure reaches the model as a sentence it can pass on, that says at least whose fault it is.</summary>

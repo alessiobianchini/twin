@@ -15,7 +15,7 @@ using Twin.Mcp.Productivity.Microsoft;
 
 namespace Twin.Mcp.Productivity.Tests;
 
-/// <summary>create_event, move_event, create_task and create_draft through the real Google provider, over a fake HTTP server.</summary>
+/// <summary>create_event, move_event, create_task and create_draft through the real providers, over a fake HTTP server.</summary>
 public class CalendarWriteTests
 {
     private const string Dentist =
@@ -143,16 +143,20 @@ public class CalendarWriteTests
         Assert.Contains("not sent", reply);
     }
 
-    [Fact]
-    public async Task A_microsoft_mailbox_takes_no_drafts_and_the_reason_is_told()
+    [Theory]
+    [InlineData("jane@example.com")]
+    [InlineData(null)]
+    public async Task A_microsoft_draft_is_saved_and_nothing_is_sent(string? to)
     {
         var server = new FakeServer();
-        var tools = Tools(new("work", "microsoft", "me@work.example"), new GraphProvider(new GraphServiceClient(new HttpClient(server))));
 
-        var error = await Assert.ThrowsAsync<McpException>(() => tools.CreateDraftAsync("Lunch", "Thursday?"));
+        await Microsoft(server).CreateDraftAsync("Lunch", "Thursday?", to);
 
-        Assert.Contains("only in Google mailboxes", error.Message);
-        Assert.Empty(server.Requests);
+        var (method, path, body) = Assert.Single(server.Requests);
+        Assert.Equal((HttpMethod.Post, "/v1.0/me/messages"), (method, path));
+        Assert.Equal("Lunch", body!.Value.GetProperty("subject").GetString());
+        Assert.Equal("Thursday?", body.Value.GetProperty("body").GetProperty("content").GetString());
+        Assert.Equal(to is null ? [] : [to], body.Value.GetProperty("toRecipients").EnumerateArray().Select(r => r.GetProperty("emailAddress").GetProperty("address").GetString()));
     }
 
     [Fact]
@@ -203,17 +207,75 @@ public class CalendarWriteTests
         Assert.Equal(HttpMethod.Get, Assert.Single(server.Requests).Method);
     }
 
+    private const string MicrosoftDentist = """
+        {"id":"e1","subject":"Dentist","start":{"dateTime":"2026-12-22T14:00:00.0000000","timeZone":"UTC"},"end":{"dateTime":"2026-12-22T14:30:00.0000000","timeZone":"UTC"},"isAllDay":false,"isOrganizer":true,"attendees":[]}
+        """;
+
+    private static ProductivityTools Microsoft(FakeServer server) =>
+        Tools(new("work", "microsoft", "me@work.example"), new GraphProvider(new GraphServiceClient(new HttpClient(server))));
+
+    private static (string?, string?) GraphTime(JsonElement? body, string property) =>
+        (body!.Value.GetProperty(property).GetProperty("dateTime").GetString(), body.Value.GetProperty(property).GetProperty("timeZone").GetString());
+
     [Fact]
-    public async Task A_microsoft_calendar_is_refused_with_the_reason()
+    public async Task A_microsoft_event_is_created_at_the_users_local_time_and_invites_nobody()
     {
         var server = new FakeServer();
-        var tools = Tools(new("work", "microsoft", "me@work.example"), new GraphProvider(new GraphServiceClient(new HttpClient(server))));
 
-        var create = await Assert.ThrowsAsync<McpException>(() => tools.CreateEventAsync("Dentist", "2026-12-22T15:00"));
-        await Assert.ThrowsAsync<McpException>(() => tools.MoveEventAsync("e1", "Dentist", "2026-12-22T15:00"));
+        await Microsoft(server).CreateEventAsync("Dentist", "2026-12-22T15:00", location: "Main Street 1");
 
-        Assert.Contains("only Google calendars", create.Message);
-        Assert.Empty(server.Requests);
+        var (method, path, body) = Assert.Single(server.Requests);
+        Assert.Equal((HttpMethod.Post, "/v1.0/me/events"), (method, path));
+        Assert.Equal("Dentist", body!.Value.GetProperty("subject").GetString());
+        Assert.Equal("Main Street 1", body.Value.GetProperty("location").GetProperty("displayName").GetString());
+        Assert.Equal(("2026-12-22T14:00:00", "UTC"), GraphTime(body, "start"));
+        Assert.Equal(("2026-12-22T15:00:00", "UTC"), GraphTime(body, "end"));
+        Assert.False(body.Value.TryGetProperty("attendees", out _));
+    }
+
+    [Fact]
+    public async Task A_microsoft_event_is_moved_and_only_its_times_are_sent()
+    {
+        var server = new FakeServer(MicrosoftDentist);
+
+        await Microsoft(server).MoveEventAsync("e1", "Dentist", "2026-12-23T16:00");
+
+        Assert.Equal([HttpMethod.Get, HttpMethod.Patch], server.Requests.Select(r => r.Method));
+        var (_, path, body) = server.Requests[1];
+        Assert.Equal("/v1.0/me/events/e1", path);
+        Assert.Equal(("2026-12-23T15:00:00", "UTC"), GraphTime(body, "start"));
+        Assert.Equal(("2026-12-23T15:30:00", "UTC"), GraphTime(body, "end"));
+        Assert.Equal(["end", "start"], body!.Value.EnumerateObject().Select(p => p.Name).Where(n => !n.StartsWith('@')).Order());
+    }
+
+    [Fact]
+    public async Task An_own_microsoft_event_is_deleted_after_its_title_and_start_are_checked()
+    {
+        var server = new FakeServer(MicrosoftDentist);
+        var tools = Microsoft(server);
+
+        await Assert.ThrowsAsync<McpException>(() => tools.CancelEventAsync("e1", "Gym", "2026-12-22T15:00"));
+        await Assert.ThrowsAsync<McpException>(() => tools.CancelEventAsync("e1", "Dentist", "2026-12-29T15:00"));
+        Assert.All(server.Requests, r => Assert.Equal(HttpMethod.Get, r.Method));
+
+        await tools.CancelEventAsync("e1", "Dentist", "2026-12-22T15:00");
+
+        Assert.Equal((HttpMethod.Delete, "/v1.0/me/events/e1"), (server.Requests[^1].Method, server.Requests[^1].Path));
+    }
+
+    [Theory]
+    [InlineData("\"isOrganizer\":true", "\"isOrganizer\":false")]
+    [InlineData("\"attendees\":[]", "\"attendees\":[{\"emailAddress\":{\"address\":\"jane@example.com\"}}]")]
+    [InlineData("\"isOrganizer\":true,", "")] // not known: treated as someone else's
+    public async Task A_microsoft_event_with_other_people_is_left_to_the_calendar_app(string own, string shared)
+    {
+        var server = new FakeServer(MicrosoftDentist.Replace(own, shared));
+        var tools = Microsoft(server);
+
+        await Assert.ThrowsAsync<McpException>(() => tools.MoveEventAsync("e1", "Dentist", "2026-12-23T16:00"));
+        await Assert.ThrowsAsync<McpException>(() => tools.CancelEventAsync("e1", "Dentist", "2026-12-22T15:00"));
+
+        Assert.All(server.Requests, r => Assert.Equal(HttpMethod.Get, r.Method));
     }
 
     [Theory]

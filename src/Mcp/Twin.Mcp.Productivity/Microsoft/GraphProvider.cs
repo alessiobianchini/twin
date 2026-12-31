@@ -8,6 +8,7 @@ namespace Twin.Mcp.Productivity.Microsoft;
 public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvider
 {
     private const int MaxPageSize = 50;
+    private const string Untitled = "(untitled)";
     private static readonly string[] SummaryFields = ["id", "from", "subject", "receivedDateTime", "isRead", "bodyPreview"];
 
     // Ask Graph for UTC so every DateTimeTimeZone value can be parsed the same way.
@@ -27,12 +28,44 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
 
         return [.. (page?.Value ?? []).Select(e => new CalendarEvent(
             e.Id ?? "",
-            e.Subject ?? "(untitled)",
+            e.Subject ?? Untitled,
             ParseUtc(e.Start),
             ParseUtc(e.End),
             e.IsAllDay ?? false,
             string.IsNullOrWhiteSpace(e.Location?.DisplayName) ? null : e.Location.DisplayName))];
     }
+
+    public async Task<EventDetail> GetEventAsync(string id, CancellationToken cancellationToken)
+    {
+        var e = await graph.Me.Events[id].GetAsync(request =>
+        {
+            request.QueryParameters.Select = ["id", "subject", "start", "end", "isAllDay", "isOrganizer", "attendees"];
+            request.Headers.Add("Prefer", PreferUtc);
+        }, cancellationToken) ?? throw new InvalidOperationException($"Event {id} not found.");
+
+        return new EventDetail(id, e.Subject ?? Untitled, ParseUtc(e.Start), ParseUtc(e.End), e.IsAllDay ?? false,
+            e.IsOrganizer != true || e.Attendees is { Count: > 0 });
+    }
+
+    public Task CreateEventAsync(string subject, DateTimeOffset startUtc, DateTimeOffset endUtc, string? location, CancellationToken cancellationToken)
+    {
+        var created = new Event { Subject = subject, Start = At(startUtc), End = At(endUtc) };
+        if (location is not null)
+        {
+            created.Location = new Location { DisplayName = location };
+        }
+
+        return graph.Me.Events.PostAsync(created, cancellationToken: cancellationToken);
+    }
+
+    public Task CancelEventAsync(string id, CancellationToken cancellationToken) =>
+        graph.Me.Events[id].DeleteAsync(cancellationToken: cancellationToken);
+
+    public Task MoveEventAsync(string id, DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken) =>
+        graph.Me.Events[id].PatchAsync(new Event { Start = At(startUtc), End = At(endUtc) }, cancellationToken: cancellationToken);
+
+    private static DateTimeTimeZone At(DateTimeOffset utc) =>
+        new() { DateTime = utc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), TimeZone = "UTC" };
 
     public async Task<IReadOnlyList<EmailSummary>> ListEmailsAsync(bool unreadOnly, int max, CancellationToken cancellationToken)
     {
@@ -169,6 +202,21 @@ public sealed class GraphProvider(GraphServiceClient graph) : IProductivityProvi
     // Graph addresses the answer itself, by the same rule: Reply-To, or the sender.
     public Task ReplyAsync(string id, string body, CancellationToken cancellationToken) =>
         graph.Me.Messages[id].Reply.PostAsync(new global::Microsoft.Graph.Me.Messages.Item.Reply.ReplyPostRequestBody
+        {
+            Message = new Message { Body = new ItemBody { ContentType = BodyType.Text, Content = body } },
+        }, cancellationToken: cancellationToken);
+
+    // A message posted to the mailbox is a draft until it is sent.
+    public Task CreateDraftAsync(string? to, string subject, string body, CancellationToken cancellationToken) =>
+        graph.Me.Messages.PostAsync(new Message
+        {
+            Subject = subject,
+            Body = new ItemBody { ContentType = BodyType.Text, Content = body },
+            ToRecipients = to is null ? [] : [new Recipient { EmailAddress = new EmailAddress { Address = to } }],
+        }, cancellationToken: cancellationToken);
+
+    public Task DraftReplyAsync(string id, string body, CancellationToken cancellationToken) =>
+        graph.Me.Messages[id].CreateReply.PostAsync(new global::Microsoft.Graph.Me.Messages.Item.CreateReply.CreateReplyPostRequestBody
         {
             Message = new Message { Body = new ItemBody { ContentType = BodyType.Text, Content = body } },
         }, cancellationToken: cancellationToken);

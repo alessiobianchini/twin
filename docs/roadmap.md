@@ -38,7 +38,7 @@ These parts are built and covered by automated tests, but not yet fully proven w
 
 From an audit of the code at the end of 2026, most important first. The [1.0 milestone](https://github.com/alessiobianchini/twin/milestones) has them all.
 
-- **Everyday use:** answering an email in its conversation ([#45](https://github.com/alessiobianchini/twin/issues/45)), completing and changing tasks ([#46](https://github.com/alessiobianchini/twin/issues/46)) and deleting events ([#48](https://github.com/alessiobianchini/twin/issues/48)) are built and wait for a run with a real account, like reading email attachments ([#55](https://github.com/alessiobianchini/twin/issues/55)). Writing to Microsoft calendars is not built ([#48](https://github.com/alessiobianchini/twin/issues/48)).
+- **Everyday use:** answering an email in its conversation ([#45](https://github.com/alessiobianchini/twin/issues/45)), completing and changing tasks ([#46](https://github.com/alessiobianchini/twin/issues/46)) and deleting events ([#48](https://github.com/alessiobianchini/twin/issues/48)) are built and wait for a run with a real account, like reading email attachments ([#55](https://github.com/alessiobianchini/twin/issues/55)). Writing to Microsoft calendars and saving drafts there are built too, and wait for a real Microsoft account ([#2](https://github.com/alessiobianchini/twin/issues/2)).
 - **For other people:** a first release with images that can be pulled ([#44](https://github.com/alessiobianchini/twin/issues/44)), accessibility ([#51](https://github.com/alessiobianchini/twin/issues/51)).
 
 **1.0 means** both lists are done and a second person has installed Twin from the docs alone.

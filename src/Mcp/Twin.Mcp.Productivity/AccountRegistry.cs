@@ -48,7 +48,8 @@ public sealed class AccountTools(MicrosoftAccounts microsoft, GoogleAccounts goo
     [ModelContextProtocol.Server.McpServerTool(Name = "connect_microsoft_account", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [System.ComponentModel.Description(
         "Links a Microsoft account (Outlook.com or Microsoft 365) for email, calendar and tasks. " +
-        "Returns a URL and a code that the user must enter to sign in.")]
+        "Returns a URL and a code that the user must enter to sign in. " +
+        "If the sign-in of an account expired, use its existing name to link it again.")]
     public Task<string> ConnectMicrosoftAccountAsync(
         [System.ComponentModel.Description("Short name for the account, e.g. 'personale' or 'lavoro'.")] string name,
         CancellationToken cancellationToken = default) =>

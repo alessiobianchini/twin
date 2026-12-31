@@ -34,6 +34,15 @@ public class ProviderErrorsTests
         Assert.Contains("'casa'", text);
     }
 
+    [Fact]
+    public void A_microsoft_sign_in_that_needs_the_user_again_is_not_called_a_fault_of_twin()
+    {
+        var text = ProviderErrors.Explain("work", new Azure.Identity.AuthenticationRequiredException("text from the provider", new Azure.Core.TokenRequestContext(["scope"])));
+
+        Assert.Contains("link the Microsoft account again with the same name, 'work'", text);
+        Assert.DoesNotContain("text from the provider", text);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Forbidden, "insufficientPermissions", "permission")]
     [InlineData(HttpStatusCode.Forbidden, "rateLimitExceeded", "limiting")]
@@ -89,7 +98,7 @@ public class AccountLinkRulesTests
     [Fact]
     public void Linking_again_needs_the_same_address()
     {
-        Assert.Null(Google.GoogleAccounts.RelinkProblem("casa", "Me@example.com", "me@example.com"));
-        Assert.Contains("me@example.com", Google.GoogleAccounts.RelinkProblem("casa", "me@example.com", "other@example.com"));
+        Assert.Null(AccountNames.RelinkProblem("casa", "Me@example.com", "me@example.com"));
+        Assert.Contains("me@example.com", AccountNames.RelinkProblem("casa", "me@example.com", "other@example.com"));
     }
 }

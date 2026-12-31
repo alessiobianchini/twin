@@ -11,7 +11,7 @@ namespace Twin.Mcp.Productivity.Google;
 
 /// <summary>Gmail, Google Calendar (primary calendar) and Google Tasks of one account.</summary>
 public sealed class GoogleProvider(GmailService gmail, CalendarService calendar, TasksService tasks, TimeZoneInfo timeZone)
-    : IProductivityProvider, ICalendarWriter, IDraftWriter
+    : IProductivityProvider
 {
     private const string DefaultTaskList = "@default";
     private const int MaxPageSize = 100;

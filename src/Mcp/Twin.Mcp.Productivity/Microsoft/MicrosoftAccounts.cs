@@ -28,9 +28,9 @@ public sealed class MicrosoftAccounts(
     private static readonly string[] GraphScopes =
     [
         "https://graph.microsoft.com/User.Read",
-        "https://graph.microsoft.com/Mail.Read",
+        "https://graph.microsoft.com/Mail.ReadWrite",
         "https://graph.microsoft.com/Mail.Send",
-        "https://graph.microsoft.com/Calendars.Read",
+        "https://graph.microsoft.com/Calendars.ReadWrite",
         "https://graph.microsoft.com/Tasks.ReadWrite",
     ];
 
@@ -45,7 +45,7 @@ public sealed class MicrosoftAccounts(
             throw new McpException("Microsoft accounts are not configured: set the microsoft-client-id parameter.");
         }
 
-        name = await AccountNames.EnsureAvailableAsync(name, scopes, cancellationToken);
+        name = await AccountNames.EnsureAvailableAsync(name, scopes, cancellationToken, relink: ProviderName);
 
         var codeReady = new TaskCompletionSource<DeviceCodeInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
         var credential = new DeviceCodeCredential(new DeviceCodeCredentialOptions
@@ -105,18 +105,12 @@ public sealed class MicrosoftAccounts(
             using var stream = new MemoryStream();
             await record.SerializeAsync(stream, lifetime.ApplicationStopping);
 
-            await using var scope = scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<ProductivityDbContext>();
-            db.Accounts.Add(new LinkedAccount
+            if (await SaveAsync(name, record.Username, Encoding.UTF8.GetString(stream.ToArray()), lifetime.ApplicationStopping) is not null)
             {
-                Id = Guid.CreateVersion7(),
-                Name = name,
-                Provider = ProviderName,
-                Username = record.Username,
-                AuthenticationRecord = Encoding.UTF8.GetString(stream.ToArray()),
-                CreatedAt = time.GetUtcNow(),
-            });
-            await db.SaveChangesAsync(lifetime.ApplicationStopping);
+                logger.LogWarning("Microsoft account {Account} was not linked again: another address signed in", name);
+                return;
+            }
+
             logger.LogInformation("Linked Microsoft account {Account} ({Username})", name, record.Username);
         }
         catch (Exception ex)
@@ -124,6 +118,39 @@ public sealed class MicrosoftAccounts(
             codeReady.TrySetException(ex);
             logger.LogWarning(ex, "Linking Microsoft account {Account} failed", name);
         }
+    }
+
+    /// <summary>Saves a completed sign-in: a new account, or a new sign-in of the same one.</summary>
+    /// <returns>Why it was not saved, or null.</returns>
+    public async Task<string?> SaveAsync(string name, string username, string authenticationRecord, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProductivityDbContext>();
+        var account = await db.Accounts.SingleOrDefaultAsync(a => a.Name == name, cancellationToken);
+        if (account is null)
+        {
+            db.Accounts.Add(new LinkedAccount
+            {
+                Id = Guid.CreateVersion7(),
+                Name = name,
+                Provider = ProviderName,
+                Username = username,
+                AuthenticationRecord = authenticationRecord,
+                CreatedAt = time.GetUtcNow(),
+            });
+        }
+        else if ((AccountNames.TakenProblem(name, account.Provider, ProviderName) ?? AccountNames.RelinkProblem(name, account.Username, username)) is { } problem)
+        {
+            return problem;
+        }
+        else
+        {
+            account.AuthenticationRecord = authenticationRecord;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        _providers.TryRemove(name, out _); // it holds the old sign-in
+        return null;
     }
 
     private DbTokenCache Cache(string accountName) => new($"{ProviderName}:{accountName}", scopes, protector, time);
