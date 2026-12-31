@@ -320,6 +320,34 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
         Assert.DoesNotContain(wrongKey, fixture.Brain.Log);
     });
 
+    [E2EFact]
+    public Task A_picture_is_shown_sent_to_the_model_and_not_kept() => RunAsync("picture", async page =>
+    {
+        await SignInAsync(page);
+        await page.Locator("#picture-file").SetInputFilesAsync(new FilePayload { Name = "notes.png", MimeType = "image/png", Buffer = "not a picture"u8.ToArray() });
+        await Assertions.Expect(page.Locator("#toast")).ToContainTextAsync("cannot be read as a picture");
+        await Assertions.Expect(page.Locator("#picture")).ToBeHiddenAsync();
+
+        var icon = new FilePayload { Name = "icon.png", MimeType = "image/png", Buffer = await page.APIRequest.GetAsync(fixture.Brain.BaseAddress + "/icon-512.png").Result.BodyAsync() };
+        await page.Locator("#picture-file").SetInputFilesAsync(icon);
+        await Assertions.Expect(page.Locator("#picture-shown")).ToBeVisibleAsync();
+        await page.Locator("#picture-remove").ClickAsync();
+        await Assertions.Expect(page.Locator("#picture")).ToBeHiddenAsync();
+
+        await page.Locator("#picture-file").SetInputFilesAsync(icon);
+        await Assertions.Expect(page.Locator("#picture-shown")).ToBeVisibleAsync();
+        await page.Locator("#input").FillAsync("What is this?");
+        await page.Locator("#input").PressAsync("Enter");
+
+        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync(StubModelServer.Reply);
+        await Assertions.Expect(page.Locator(".msg.me img")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#picture")).ToBeHiddenAsync();
+        Assert.Contains("data:image/jpeg;base64,", fixture.Model.LastChatWithPicture);
+
+        await page.ReloadAsync();
+        await Assertions.Expect(page.Locator(".msg.me")).ToHaveTextAsync("🖼 What is this?");
+    });
+
     private static readonly string[] Views = ["chat", "review", "memory", "import", "persona", "activity", "status"];
 
     /// <summary>What a screen reader or a keyboard user would miss in the visible part of the page: controls with no name of their own (a placeholder goes away) and no mark on the focused one.</summary>

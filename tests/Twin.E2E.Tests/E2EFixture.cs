@@ -11,6 +11,8 @@ public sealed class E2EFixture : IAsyncLifetime
     public const string CandidateText = "Luca prefers espresso without sugar.";
 
     private StubModelServer? _stub;
+
+    public StubModelServer Model => _stub!;
     private IPlaywright? _playwright;
 
     public BrainProcess Brain { get; private set; } = null!;

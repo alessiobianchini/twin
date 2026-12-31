@@ -17,6 +17,9 @@ public sealed class StubModelServer : IAsyncDisposable
 
     private readonly WebApplication _app;
 
+    /// <summary>The last chat request that had a picture, as JSON.</summary>
+    public string LastChatWithPicture { get; private set; } = "";
+
     public int Port { get; }
 
     public StubModelServer()
@@ -30,6 +33,11 @@ public sealed class StubModelServer : IAsyncDisposable
         _app.MapPost("/v1/chat/completions", async (HttpContext http) =>
         {
             using var body = await JsonDocument.ParseAsync(http.Request.Body);
+            if (body.RootElement.GetRawText() is var json && json.Contains("image_url", StringComparison.Ordinal))
+            {
+                LastChatWithPicture = json;
+            }
+
             var stream = body.RootElement.TryGetProperty("stream", out var s) && s.ValueKind == JsonValueKind.True;
             if (!stream)
             {

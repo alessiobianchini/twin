@@ -15,9 +15,21 @@ public static class ChatLimits
     /// <summary>Characters in one message: every one is sent to the model, so this is also a cost limit.</summary>
     public const int MaxMessageLength = 20_000;
 
+    /// <summary>Bytes in one picture: enough for a photo of a page, and within what Claude accepts.</summary>
+    public const int MaxImageBytes = 3_000_000;
+
     /// <summary>Null when the request is acceptable, otherwise what is wrong.</summary>
     public static string? Validate(ChatRequest request) =>
-        string.IsNullOrWhiteSpace(request.Message) ? "Message is required." :
+        string.IsNullOrWhiteSpace(request.Message) && request.Image is null ? "Message is required." :
         request.Message.Length > MaxMessageLength ? $"Message is too long: at most {MaxMessageLength} characters." :
+        request.Image is { Length: > MaxImageBytes } ? $"The picture is too large: at most {MaxImageBytes / 1_000_000} MB." :
+        request.Image is { } image && ImageType(image) is null ? "The picture must be a JPEG, PNG or WebP file." :
+        null;
+
+    /// <summary>The media type by the first bytes, whatever the sender calls it; null when it is not a picture the models read.</summary>
+    public static string? ImageType(ReadOnlySpan<byte> image) =>
+        image.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) ? "image/jpeg" :
+        image.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) ? "image/png" :
+        image.Length >= 12 && image.StartsWith("RIFF"u8) && image[8..].StartsWith("WEBP"u8) ? "image/webp" :
         null;
 }

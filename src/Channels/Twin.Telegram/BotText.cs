@@ -17,6 +17,7 @@ public sealed class BotText
     public required string Error { get; init; }
     public required string VoiceNotYet { get; init; }
     public required string TextOnly { get; init; }
+    public required string PictureTooLarge { get; init; }
 
     /// <summary>A file was saved as a document; {0} is its name.</summary>
     public required string DocumentSaved { get; init; }
@@ -90,10 +91,11 @@ public sealed class BotText
     {
         Culture = CultureInfo.GetCultureInfo("en-GB"),
         LanguageName = "English",
-        Start = "Hi, I'm Twin. Tell me what you need. /new starts a new conversation, /brief prepares your daily brief, /memories shows the facts to review, /reminders lists your next reminders, /documents your documents, /status whether everything works. You can also send me a .md or .txt file to keep it as a document.",
+        Start = "Hi, I'm Twin. Tell me what you need. /new starts a new conversation, /brief prepares your daily brief, /memories shows the facts to review, /reminders lists your next reminders, /documents your documents, /status whether everything works. You can also send me a .md or .txt file to keep it as a document, or a picture to ask about.",
         Error = "Something went wrong, please try again shortly.",
         VoiceNotYet = "Voice messages will arrive with the voice pipeline (M3). For now, write to me.",
-        TextOnly = "For now I only understand text messages.",
+        TextOnly = "I understand text, pictures (JPEG, PNG, WebP) and documents, not this kind of message.",
+        PictureTooLarge = "This picture is too large: at most 3 MB. Send it as a photo, not as a file, and Telegram makes it smaller.",
         DocumentSaved = "Saved \"{0}\" as a document: you can now ask me about it.",
         DocumentUnreadPages = "Some pages are scans or pictures and were not read: {0}.",
         DocumentRefused = "I only read .md and .txt files up to 1 MB, and .docx and .pdf files up to 10 MB.",
@@ -161,10 +163,11 @@ public sealed class BotText
     {
         Culture = CultureInfo.GetCultureInfo("it-IT"),
         LanguageName = "italiano",
-        Start = "Ciao, sono Twin. Scrivimi cosa ti serve. /nuova apre una nuova conversazione, /brief ti prepara il brief della giornata, /ricordi ti mostra i fatti da rivedere, /promemoria elenca i prossimi promemoria, /documenti i tuoi documenti, /stato se tutto funziona. Puoi anche mandarmi un file .md o .txt da tenere come documento.",
+        Start = "Ciao, sono Twin. Scrivimi cosa ti serve. /nuova apre una nuova conversazione, /brief ti prepara il brief della giornata, /ricordi ti mostra i fatti da rivedere, /promemoria elenca i prossimi promemoria, /documenti i tuoi documenti, /stato se tutto funziona. Puoi anche mandarmi un file .md o .txt da tenere come documento, o una foto su cui farmi domande.",
         Error = "Si è verificato un errore, riprova tra poco.",
         VoiceNotYet = "I messaggi vocali arriveranno con la pipeline vocale (M3). Per ora scrivimi.",
-        TextOnly = "Per ora capisco solo messaggi di testo.",
+        TextOnly = "Capisco testo, immagini (JPEG, PNG, WebP) e documenti, non questo tipo di messaggio.",
+        PictureTooLarge = "Questa immagine è troppo grande: al massimo 3 MB. Mandala come foto, non come file, e Telegram la rimpicciolisce.",
         DocumentSaved = "Ho salvato \"{0}\" come documento: ora puoi farmi domande.",
         DocumentUnreadPages = "Alcune pagine sono scansioni o immagini e non le ho lette: {0}.",
         DocumentRefused = "Leggo solo file .md e .txt fino a 1 MB, e file .docx e .pdf fino a 10 MB.",
@@ -232,10 +235,11 @@ public sealed class BotText
     {
         Culture = CultureInfo.GetCultureInfo("es-ES"),
         LanguageName = "español",
-        Start = "Hola, soy Twin. Dime qué necesitas. /new inicia una conversación nueva, /brief prepara tu resumen del día, /memories muestra los datos por revisar, /reminders lista tus próximos recordatorios, /documents tus documentos, /status si todo funciona. También puedes enviarme un archivo .md o .txt para guardarlo como documento.",
+        Start = "Hola, soy Twin. Dime qué necesitas. /new inicia una conversación nueva, /brief prepara tu resumen del día, /memories muestra los datos por revisar, /reminders lista tus próximos recordatorios, /documents tus documentos, /status si todo funciona. También puedes enviarme un archivo .md o .txt para guardarlo como documento, o una foto sobre la que preguntar.",
         Error = "Algo ha fallado, inténtalo de nuevo en un momento.",
         VoiceNotYet = "Los mensajes de voz llegarán con la canalización de voz (M3). Por ahora, escríbeme.",
-        TextOnly = "Por ahora solo entiendo mensajes de texto.",
+        TextOnly = "Entiendo texto, imágenes (JPEG, PNG, WebP) y documentos, no este tipo de mensaje.",
+        PictureTooLarge = "Esta imagen es demasiado grande: 3 MB como máximo. Envíala como foto, no como archivo, y Telegram la reduce.",
         DocumentSaved = "He guardado «{0}» como documento: ya puedes preguntarme por él.",
         DocumentUnreadPages = "Algunas páginas son escaneos o imágenes y no las he leído: {0}.",
         DocumentRefused = "Solo leo archivos .md y .txt de hasta 1 MB, y archivos .docx y .pdf de hasta 10 MB.",
@@ -303,10 +307,11 @@ public sealed class BotText
     {
         Culture = CultureInfo.GetCultureInfo("fr-FR"),
         LanguageName = "français",
-        Start = "Bonjour, je suis Twin. Dites-moi ce dont vous avez besoin. /new ouvre une nouvelle conversation, /brief prépare votre point de la journée, /memories montre les faits à vérifier, /reminders liste vos prochains rappels, /documents vos documents, /status si tout fonctionne. Vous pouvez aussi m'envoyer un fichier .md ou .txt à garder comme document.",
+        Start = "Bonjour, je suis Twin. Dites-moi ce dont vous avez besoin. /new ouvre une nouvelle conversation, /brief prépare votre point de la journée, /memories montre les faits à vérifier, /reminders liste vos prochains rappels, /documents vos documents, /status si tout fonctionne. Vous pouvez aussi m'envoyer un fichier .md ou .txt à garder comme document, ou une photo sur laquelle me poser des questions.",
         Error = "Une erreur s'est produite, réessayez dans un instant.",
         VoiceNotYet = "Les messages vocaux arriveront avec la chaîne vocale (M3). Pour l'instant, écrivez-moi.",
-        TextOnly = "Pour l'instant, je ne comprends que les messages texte.",
+        TextOnly = "Je comprends le texte, les images (JPEG, PNG, WebP) et les documents, pas ce type de message.",
+        PictureTooLarge = "Cette image est trop grande : 3 Mo au maximum. Envoyez-la comme photo, pas comme fichier, et Telegram la réduira.",
         DocumentSaved = "J'ai enregistré « {0} » comme document : vous pouvez maintenant me poser des questions.",
         DocumentUnreadPages = "Certaines pages sont des scans ou des images et je ne les ai pas lues : {0}.",
         DocumentRefused = "Je ne lis que les fichiers .md et .txt jusqu'à 1 Mo, et les fichiers .docx et .pdf jusqu'à 10 Mo.",
@@ -374,10 +379,11 @@ public sealed class BotText
     {
         Culture = CultureInfo.GetCultureInfo("de-DE"),
         LanguageName = "Deutsch",
-        Start = "Hallo, ich bin Twin. Sag mir, was du brauchst. /new startet eine neue Unterhaltung, /brief bereitet deinen Tagesüberblick vor, /memories zeigt die zu prüfenden Fakten, /reminders listet deine nächsten Erinnerungen, /documents deine Dokumente, /status ob alles funktioniert. Du kannst mir auch eine .md- oder .txt-Datei schicken, die ich als Dokument behalte.",
+        Start = "Hallo, ich bin Twin. Sag mir, was du brauchst. /new startet eine neue Unterhaltung, /brief bereitet deinen Tagesüberblick vor, /memories zeigt die zu prüfenden Fakten, /reminders listet deine nächsten Erinnerungen, /documents deine Dokumente, /status ob alles funktioniert. Du kannst mir auch eine .md- oder .txt-Datei schicken, die ich als Dokument behalte, oder ein Foto, zu dem du etwas fragen willst.",
         Error = "Etwas ist schiefgelaufen, bitte versuche es gleich noch einmal.",
         VoiceNotYet = "Sprachnachrichten kommen mit der Sprach-Pipeline (M3). Schreib mir vorerst.",
-        TextOnly = "Vorerst verstehe ich nur Textnachrichten.",
+        TextOnly = "Ich verstehe Text, Bilder (JPEG, PNG, WebP) und Dokumente, aber nicht diese Art von Nachricht.",
+        PictureTooLarge = "Dieses Bild ist zu groß: höchstens 3 MB. Schick es als Foto statt als Datei, dann verkleinert Telegram es.",
         DocumentSaved = "„{0}“ wurde als Dokument gespeichert: Du kannst mich jetzt danach fragen.",
         DocumentUnreadPages = "Einige Seiten sind Scans oder Bilder und wurden nicht gelesen: {0}.",
         DocumentRefused = "Ich lese nur .md- und .txt-Dateien bis 1 MB sowie .docx- und .pdf-Dateien bis 10 MB.",

@@ -116,6 +116,21 @@ public sealed class TelegramBotService(
     private async Task HandleMessageAsync(Message message, CancellationToken cancellationToken)
     {
         var chatId = message.Chat.Id;
+        if (TelegramPicture.IsPicture(message))
+        {
+            if (TelegramPicture.FileId(message) is not { } fileId)
+            {
+                await bot.SendMessage(chatId, _text.PictureTooLarge, cancellationToken: cancellationToken);
+                return;
+            }
+
+            var info = await bot.GetFile(fileId, cancellationToken);
+            using var picture = new MemoryStream();
+            await bot.DownloadFile(info.FilePath!, picture, cancellationToken);
+            await AskAsync(chatId, message.Caption?.Trim() ?? "", picture.ToArray(), cancellationToken);
+            return;
+        }
+
         if (message.Document is { } file)
         {
             await HandleDocumentAsync(chatId, file, cancellationToken);
@@ -170,6 +185,12 @@ public sealed class TelegramBotService(
                 return;
         }
 
+        await AskAsync(chatId, message.Text!, picture: null, cancellationToken);
+    }
+
+    /// <summary>Asks Twin in the chat's conversation, with a picture or without, and shows the answer as it is written.</summary>
+    private async Task AskAsync(long chatId, string text, byte[]? picture, CancellationToken cancellationToken)
+    {
         var conversationId = await CurrentConversationAsync(chatId, cancellationToken);
 
         using var scope = scopeFactory.CreateScope();
@@ -205,7 +226,7 @@ public sealed class TelegramBotService(
 
         var response = await TypingKeepAlive.WhileAsync(
             ct => bot.SendChatAction(chatId, ChatAction.Typing, cancellationToken: ct), TimeSpan.FromSeconds(4),
-            () => brain.ChatStreamAsync(new ChatRequest(conversationId, message.Text!, Channel), ShowDraftAsync, cancellationToken), cancellationToken);
+            () => brain.ChatStreamAsync(new ChatRequest(conversationId, text, Channel, picture), ShowDraftAsync, cancellationToken), cancellationToken);
         await SendResponseAsync(chatId, response, cancellationToken);
         if (draftMessageId is { } draftId)
         {

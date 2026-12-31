@@ -16,6 +16,7 @@ function applyI18n() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   document.querySelectorAll('.lang-select').forEach((s) => { s.value = lang; });
 }
@@ -267,6 +268,32 @@ async function chatStream(body, signal, onEvent) {
   }
 }
 
+/* A picture to send with the next message: made smaller here, so a photo from a phone is quick to send and to read. */
+const PICTURE_SIDE = 1600;
+let picture = null;
+function setPicture(url) {
+  picture = url; $('picture').hidden = !url;
+  if (url) $('picture-shown').src = url; else $('picture-shown').removeAttribute('src');
+}
+async function choosePicture(file) {
+  if (!file) return;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, PICTURE_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = h('canvas'); canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const pen = canvas.getContext('2d'); pen.fillStyle = '#fff'; pen.fillRect(0, 0, canvas.width, canvas.height); // JPEG has no transparency
+    pen.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
+    setPicture(canvas.toDataURL('image/jpeg', 0.88)); say(t('chat.picture.added')); $('input').focus();
+  } catch { toast(t('chat.picture.bad'), true); }
+}
+$('picture-add').addEventListener('click', () => $('picture-file').click());
+$('picture-file').addEventListener('change', (ev) => { const file = ev.target.files[0]; ev.target.value = ''; choosePicture(file); });
+$('picture-remove').addEventListener('click', () => { setPicture(null); $('input').focus(); });
+$('input').addEventListener('paste', (ev) => {
+  const file = [...(ev.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
+  if (file) { ev.preventDefault(); choosePicture(file); }
+});
+
 let turnAbort = null;
 function setBusy(on) {
   busy = on; const b = $('send');
@@ -277,15 +304,17 @@ $('send').addEventListener('click', () => { if (busy && turnAbort) turnAbort.abo
 $('composer').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const text = $('input').value.trim();
-  if (!text || busy) return;
+  if ((!text && !picture) || busy) return;
+  const image = picture; setPicture(null);
   closeSearch(); setBusy(true); $('input').value = ''; autoGrow();
-  addMsg('me', text); say(t('chat.thinking'));
+  const mine = addMsg('me', text); if (image) mine.prepend(h('img', { src: image, alt: t('chat.picture') }));
+  say(t('chat.thinking'));
   const typing = addMsg('twin', t('chat.thinking'), 'typing');
   turnAbort = new AbortController();
   let finished = false;
   let live = ''; // the answer as it is being written; the final reply replaces it
   try {
-    await chatStream({ conversationId, message: text, channel: 'desktop' }, turnAbort.signal, (type, data) => {
+    await chatStream({ conversationId, message: text, channel: 'desktop', image: image?.split(',')[1] }, turnAbort.signal, (type, data) => {
       if (type === 'text') { live += data.text; typing.classList.remove('typing'); typing.textContent = live; $('log').scrollTop = $('log').scrollHeight; }
       else if (type === 'tool_started') { live = ''; typing.classList.add('typing'); typing.textContent = t('chat.tool', { tool: data.tool }); }
       else if (type === 'done') { finished = true; typing.remove(); handleResponse(data); }

@@ -72,7 +72,7 @@ internal sealed class AskThenAnswerChat(string toolName, string argumentsJson) :
 
 public class ConfirmedActionTests
 {
-    internal static AgentService NewAgent(TwinDbContext db, CountingSendTool tool, IChatClient chat, TurnContext? context = null, Twin.Brain.Episodes.EpisodeStore? episodes = null)
+    internal static AgentService NewAgent(TwinDbContext db, CountingSendTool tool, IChatClient chat, TurnContext? context = null, Twin.Brain.Episodes.EpisodeStore? episodes = null, RecentPictures? pictures = null)
     {
         var local = Options.Create(new LocalModelOptions
         {
@@ -85,7 +85,7 @@ public class ConfirmedActionTests
             new MemoryStore(db, memory, TimeProvider.System, NullLogger<MemoryStore>.Instance),
             context ?? new TurnContext(), memory, Options.Create(new TwinOptions { Provider = ChatProvider.Local }), TimeProvider.System,
             new ConversationLocks(), new PersonaStore(db, TimeProvider.System), NullLogger<AgentService>.Instance,
-            new LocalChatFallback(chat, local), chat, episodes: episodes);
+            new LocalChatFallback(chat, local), chat, episodes: episodes, pictures: pictures);
     }
 
     private static async Task<(Guid ConversationId, Guid ActionId)> ProposeAsync(TestDatabase database, CountingSendTool tool)

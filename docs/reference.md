@@ -15,7 +15,7 @@ dotnet run --project src/Twin.AppHost
 ```
 
 Every service refuses to start with a key shorter than 24 characters. Generate one with `[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))` in PowerShell or `openssl rand -base64 32`.
-A chat message is limited to 20,000 characters (HTTP 400 above it). Every service answers `/alive` and `/health` in any environment (status only, no details): do not expose them to the internet.
+A chat message is limited to 20,000 characters and one picture of 3 MB (HTTP 400 above it). Every service answers `/alive` and `/health` in any environment (status only, no details): do not expose them to the internet.
 
 Then, in another terminal:
 
@@ -42,7 +42,7 @@ Sending an email and creating or moving an event always ask for confirmation fir
 
 With `scripts/up.ps1` or compose, put the token and the chat ids in `.env` instead (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_CHAT_IDS`) and run the script again after each change.
 
-**Streaming.** The reply appears in Telegram as it is written, with a local model and with Claude: a message is edited at most every 1.5 seconds, then replaced by the final one (with the confirm buttons, if any). Claude streaming is tested against a stub server that replays the documented stream format, not yet against a real API key. **Documents.** Send the bot a `.md` or `.txt` file (up to 1 MB) or a `.docx` or `.pdf` file (up to 10 MB; a scanned PDF needs [OCR](#documents)) and it is saved as a document you can ask about; anything else is refused with a short message. Commands: `/new` (`/nuova`) starts a new conversation, `/brief` sends the morning brief now, `/reminders` (`/promemoria`) lists the next reminders with a ❌ button to cancel each, `/documents` (`/documenti`) lists your documents with a 🗑 button to delete each, `/status` (`/stato`) shows what works and what does not, `/language en|it|es|fr|de` (`/lingua`) switches the language of the bot and of the desktop app. Dangerous actions arrive with ✅ Confirm / ❌ Cancel buttons. The current conversation of each chat is stored by the Brain, so a restart of the bot keeps it; `/new` starts a new one.
+**Streaming.** The reply appears in Telegram as it is written, with a local model and with Claude: a message is edited at most every 1.5 seconds, then replaced by the final one (with the confirm buttons, if any). Claude streaming is tested against a stub server that replays the documented stream format, not yet against a real API key. **Documents.** Send the bot a `.md` or `.txt` file (up to 1 MB) or a `.docx` or `.pdf` file (up to 10 MB; a scanned PDF needs [OCR](#documents)) and it is saved as a document you can ask about. **Pictures.** Send a photo, or a JPEG, PNG or WebP file (up to 3 MB), with or without a caption, and Twin answers about it. Anything else is refused with a short message. Commands: `/new` (`/nuova`) starts a new conversation, `/brief` sends the morning brief now, `/reminders` (`/promemoria`) lists the next reminders with a ❌ button to cancel each, `/documents` (`/documenti`) lists your documents with a 🗑 button to delete each, `/status` (`/stato`) shows what works and what does not, `/language en|it|es|fr|de` (`/lingua`) switches the language of the bot and of the desktop app. Dangerous actions arrive with ✅ Confirm / ❌ Cancel buttons. The current conversation of each chat is stored by the Brain, so a restart of the bot keeps it; `/new` starts a new one.
 
 ### Morning brief
 
@@ -213,6 +213,14 @@ dotnet user-secrets set "Parameters:inference-api-key" "<another long random val
 ```
 The Brain handles one turn at a time per conversation and is meant to run as a single instance. Without embeddings facts are still saved; a background job computes the missing vectors when the service comes back, and recomputes them all after a model change.
 
+## Pictures
+
+A chat message can carry one picture, from the desktop app (the button next to the message box, or paste) and from Telegram. It goes to the model that answers the chat, so that model must see images: Claude does; for a local server choose a vision model (tried with Qwen3.8 on vLLM). One that cannot says so in the chat.
+
+- The picture is kept **in memory only**, the last one of a conversation, for an hour or until the Brain restarts, so that the next questions can still be about it. It is never written to the database or to a backup; the conversation keeps a note that there was one.
+- What is written in a picture is untrusted content, like an email: from then on, actions in that conversation ask for confirmation.
+- When Claude is unreachable and a [local model answers in its place](#chat-fallback-local-model), that model does not get the picture.
+
 ## Documents
 
 Give Twin a Markdown or plain text document and it can answer from it with a citation. `POST /api/documents` takes `{"name","text"}` (up to 1,000,000 characters, 200 documents, 800 pieces each), `GET /api/documents` lists them and `DELETE /api/documents/{id}` removes the document and every piece of it from recall. The text is cut at headings and paragraphs, embedded with the same local embedding service as the facts and kept in Postgres, **unencrypted**. The `search_documents` tool returns the closest passages as `[name › section]` followed by the quote. A document is never injected into your messages on its own and counts as untrusted content (its text is data, not instructions), so after a search every write in that conversation asks for your confirmation. Without the embedding service a document is refused rather than stored half-searchable. Word (`.docx`) and PDF files go to `POST /api/documents/file?name=lease.pdf` as raw bytes (up to 10 MB); the Documents panel's add button, the Telegram bot and the watched folder take them too.
@@ -302,7 +310,7 @@ All routes need the `X-Twin-Key` header.
 
 | Route | Body | Does |
 |---|---|---|
-| `POST /api/chat` | `{ conversationId?, message, channel }` | Runs one turn; returns the reply and any actions awaiting confirmation |
+| `POST /api/chat` | `{ conversationId?, message, channel, image? }` (`image`: a JPEG, PNG or WebP in base64) | Runs one turn; returns the reply and any actions awaiting confirmation |
 | `POST /api/actions/{id}/confirm` | — | Runs the pending action, then Twin reports back |
 | `POST /api/actions/{id}/reject` | — | Drops the pending action, then Twin reports back |
 

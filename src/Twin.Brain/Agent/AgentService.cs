@@ -34,7 +34,8 @@ public sealed class AgentService(
     Microsoft.Extensions.AI.IChatClient? localChat = null,
     AnthropicClient? client = null,
     FactExtractionQueue? extraction = null,
-    Twin.Brain.Episodes.EpisodeStore? episodes = null)
+    Twin.Brain.Episodes.EpisodeStore? episodes = null,
+    RecentPictures? pictures = null)
 {
     private const string SystemPrompt = """
         You are Twin, the personal assistant of a single user. Reply in the user's language, briefly and
@@ -72,7 +73,7 @@ public sealed class AgentService(
 
         try
         {
-            return await RunTurnAsync(conversationId, request.Message, recall: true, cancellationToken);
+            return await RunTurnAsync(conversationId, request.Message, recall: true, cancellationToken, request.Image);
         }
         catch (Exception ex) when (!exists && TurnFailure.IsModelFailure(ex, cancellationToken.IsCancellationRequested))
         {
@@ -81,6 +82,7 @@ public sealed class AgentService(
             if (!await db.AuditLog.AnyAsync(e => e.ConversationId == conversationId, CancellationToken.None))
             {
                 await ConversationHistory.DeleteAsync(db, conversationId, CancellationToken.None);
+                pictures?.Forget(conversationId);
             }
 
             throw;
@@ -165,7 +167,7 @@ public sealed class AgentService(
     }
 
     /// <param name="recall">Add the relevant saved facts to the user's message (not for Twin's own notes).</param>
-    private async Task<ChatResponse> RunTurnAsync(Guid conversationId, string userText, bool recall, CancellationToken cancellationToken)
+    private async Task<ChatResponse> RunTurnAsync(Guid conversationId, string userText, bool recall, CancellationToken cancellationToken, byte[]? image = null)
     {
         // Waits while another turn of this conversation is running: sequences and tool calls must not interleave.
         using var turnLock = await locks.AcquireAsync(conversationId, cancellationToken);
@@ -183,13 +185,26 @@ public sealed class AgentService(
             .Select(m => new StoredMessage(m.Sequence, m.Role, m.ContentJson))
             .ToListAsync(cancellationToken);
 
-        List<BetaMessageParam> messages = [.. EarlierMessages.ForClaude(history, conversation.EarlierSummary, conversation.SummarisedUpTo > 0).Select(m => ToMessageParam(m.Role, m.ContentJson))];
         var sequence = history.Count == 0 ? 0 : history[^1].Sequence + 1;
+        if (image is not null)
+        {
+            pictures?.Keep(conversationId, sequence, image);
+        }
+
+        var picture = pictures?.Find(conversationId);
+        var changed = conversation.SummarisedUpTo > 0 || Picture.IsMissing(history, picture);
+        List<BetaMessageParam> messages = [.. EarlierMessages.ForClaude(Picture.Attach(history, picture), conversation.EarlierSummary, changed).Select(m => ToMessageParam(m.Role, m.ContentJson))];
 
         // Recalled facts go in the user message, not the system prompt, so the cached prefix stays the same. The
         // message is stored as sent: replaying the same history keeps the prompt cache valid.
         List<object> userBlocks = [];
-        if (recall)
+        if (image is not null)
+        {
+            userBlocks.Add(new { type = "text", text = Picture.Note });
+            conversation.NoteToolResult(producedUntrustedContent: true); // what is written in a picture can come from anyone, like an attachment
+        }
+
+        if (recall && !string.IsNullOrWhiteSpace(userText))
         {
             var recalled = await BestEffortRecall.RunAsync(
                 () => memory.SearchAsync(userText, memoryOptions.Value.RecallCount, memoryOptions.Value.MinSimilarity, onlyTrusted: true, cancellationToken),
@@ -220,9 +235,13 @@ public sealed class AgentService(
             }
         }
 
-        userBlocks.Add(new { type = "text", text = userText });
+        if (!string.IsNullOrWhiteSpace(userText))
+        {
+            userBlocks.Add(new { type = "text", text = userText });
+        }
+
         var userJson = JsonSerializer.Serialize(userBlocks);
-        messages.Add(ToMessageParam("user", userJson));
+        messages.Add(ToMessageParam("user", image is null ? userJson : Picture.Attach(userJson, image)));
         AddMessage(conversationId, sequence++, "user", userJson);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -234,7 +253,19 @@ public sealed class AgentService(
         var useLocalModel = _options.Provider == ChatProvider.Local;
         if (useLocalModel)
         {
-            reply = await RunLocalTurnAsync(conversationId, conversation, dispatcher, personaText, sequence, pending, cancellationToken);
+            try
+            {
+                reply = await RunLocalTurnAsync(conversationId, conversation, dispatcher, personaText, sequence, pending, picture, cancellationToken);
+            }
+            catch (System.ClientModel.ClientResultException ex) when (picture is not null && ex.Status is 400 or 413 or 415 or 422 or 500 or 501)
+            {
+                // Servers have no common answer for "this model has no eyes": vLLM says 400, llama.cpp 500.
+                logger.LogWarning(ex, "The local model did not accept a picture");
+                pictures!.Forget(conversationId);
+                reply = (await TurnTextAsync(cancellationToken)).NoPictures;
+                AddMessage(conversationId, sequence, "assistant", JsonSerializer.Serialize(new[] { new { type = "text", text = reply } }));
+                await db.SaveChangesAsync(cancellationToken);
+            }
         }
 
         for (var iteration = 0; !useLocalModel && iteration < _options.MaxIterations; iteration++)
@@ -243,6 +274,16 @@ public sealed class AgentService(
             try
             {
                 response = await StreamMessageAsync(BuildParams(messages, dispatcher, personaText), cancellationToken);
+            }
+            catch (Anthropic.Exceptions.AnthropicBadRequestException ex) when (picture is not null)
+            {
+                // Most likely the picture (broken, or too many pixels): sent again with every question, it would block the conversation.
+                logger.LogWarning(ex, "Claude did not accept a request with a picture");
+                pictures!.Forget(conversationId);
+                reply = (await TurnTextAsync(cancellationToken)).NoPictures;
+                AddMessage(conversationId, sequence++, "assistant", JsonSerializer.Serialize(new[] { new { type = "text", text = reply } }));
+                await db.SaveChangesAsync(cancellationToken);
+                break;
             }
             catch (Exception ex) when (localFallback is not null && ClaudeFailure.ShouldFallBack(ex, cancellationToken))
             {
@@ -350,14 +391,15 @@ public sealed class AgentService(
         string? personaText,
         int sequence,
         List<PendingActionDto> pending,
+        KeptPicture? picture,
         CancellationToken cancellationToken)
     {
-        var stored = await db.Messages
+        var stored = Picture.Attach(await db.Messages
             .AsNoTracking()
             .Where(m => m.ConversationId == conversationId && m.Sequence >= conversation.SummarisedUpTo)
             .OrderBy(m => m.Sequence)
-            .Select(m => new { m.Role, m.ContentJson })
-            .ToListAsync(cancellationToken);
+            .Select(m => new StoredMessage(m.Sequence, m.Role, m.ContentJson))
+            .ToListAsync(cancellationToken), picture);
         var history = EarlierMessages.WithSummary(
             LocalToolHistory.FromStored(stored.Select(m => (m.Role, m.ContentJson)), localFallback!.MaxHistoryMessages), conversation.EarlierSummary);
         var system = personaText is null ? SystemPrompt : SystemPrompt + "\n\n" + personaText;

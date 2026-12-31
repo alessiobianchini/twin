@@ -159,6 +159,10 @@ public static class LocalToolHistory
                     case "text" when block.TryGetProperty("text", out var text) && !string.IsNullOrWhiteSpace(text.GetString()):
                         texts.Add(new TextContent(text.GetString()!));
                         break;
+                    case "image" when role == "user":
+                        var source = block.GetProperty("source");
+                        texts.Add(new DataContent(source.GetProperty("data").GetBytesFromBase64(), source.GetProperty("media_type").GetString()!));
+                        break;
                     case "tool_use" when role == "assistant":
                         var input = block.TryGetProperty("input", out var raw) && raw.ValueKind == JsonValueKind.Object
                             ? raw.EnumerateObject().ToDictionary(p => p.Name, p => (object?)p.Value.Clone())
