@@ -173,13 +173,15 @@ if (builder.Configuration.GetSection(LocalModelOptions.Section).Get<LocalModelOp
     });
     builder.Services.AddSingleton<LocalChatFallback>();
     builder.Services.AddSingleton<FactExtractor>();
-    builder.Services.AddHostedService<Twin.Brain.Agent.EarlierMessagesService>(); // the older part of long conversations: local model only
     builder.Services.AddHostedService<Twin.Brain.Episodes.EpisodeService>(); // summaries of finished conversations: local model only
 
     // Explicit imports (ADR-0003): they exist only when there is a local model to run them on.
     builder.Services.AddSingleton<ImportChannel>();
     builder.Services.AddHostedService<ImportService>();
 }
+
+// Notes on the older part of long conversations: the local model writes them, or Claude without one.
+builder.Services.AddHostedService<Twin.Brain.Agent.EarlierMessagesService>();
 
 // Fact extraction (ADR-0002): opt-in, and only ever on the local model.
 if (builder.Configuration.GetValue<bool>($"{MemoryOptions.Section}:{nameof(MemoryOptions.ExtractFacts)}"))
