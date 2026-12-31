@@ -348,6 +348,22 @@ public class UiFlowTests(E2EFixture fixture) : IClassFixture<E2EFixture>
         await Assertions.Expect(page.Locator(".msg.me")).ToHaveTextAsync("🖼 What is this?");
     });
 
+    [E2EFact]
+    public Task Status_shows_what_the_replies_took() => RunAsync("usage", async page =>
+    {
+        await SignInAsync(page);
+        await page.Locator("#input").FillAsync("Count this");
+        await page.Locator("#input").PressAsync("Enter");
+        await Assertions.Expect(page.Locator("#log")).ToContainTextAsync(StubModelServer.Reply);
+        await page.Locator("button.nav[data-view=status]").ClickAsync();
+
+        var row = page.Locator("#usage-months tbody tr").First;
+        await Assertions.Expect(row).ToContainTextAsync(DateTime.Now.Year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await Assertions.Expect(row).ToContainTextAsync(" s");
+        await page.Locator("#usage-more summary").ClickAsync();
+        await Assertions.Expect(page.Locator("#usage-days tbody tr").First).ToBeVisibleAsync();
+    });
+
     private static readonly string[] Views = ["chat", "review", "memory", "import", "persona", "activity", "status"];
 
     /// <summary>What a screen reader or a keyboard user would miss in the visible part of the page: controls with no name of their own (a placeholder goes away) and no mark on the focused one.</summary>

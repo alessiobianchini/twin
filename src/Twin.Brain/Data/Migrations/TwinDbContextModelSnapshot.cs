@@ -17,7 +17,7 @@ partial class TwinDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230145508_AddEarlierSummary";
+    public override string LastMigrationId => "20261231085906_AddTurnUsage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -666,6 +666,48 @@ partial class TwinDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Key");
 
                 b.ToTable("AppSettings");
+            });
+
+        modelBuilder.Entity("Twin.Brain.Usage.TurnUsage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("CacheReadTokens")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CacheWriteTokens")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal?>("CostUsd")
+                    .HasPrecision(12, 6)
+                    .HasColumnType("numeric(12,6)");
+
+                b.Property<int>("DurationMs")
+                    .HasColumnType("integer");
+
+                b.Property<long>("InputTokens")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<long>("OutputTokens")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("At");
+
+                b.ToTable("TurnUsages");
             });
 
         modelBuilder.Entity("Twin.Brain.Documents.DocumentChunk", b =>

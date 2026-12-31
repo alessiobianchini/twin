@@ -70,6 +70,7 @@ public sealed class TwinDbContext(DbContextOptions<TwinDbContext> options) : DbC
     public DbSet<ConversationMessage> Messages => Set<ConversationMessage>();
     public DbSet<PendingAction> PendingActions => Set<PendingAction>();
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+    public DbSet<Twin.Brain.Usage.TurnUsage> TurnUsages => Set<Twin.Brain.Usage.TurnUsage>();
     public DbSet<Twin.Brain.Settings.AppSetting> AppSettings => Set<Twin.Brain.Settings.AppSetting>();
     public DbSet<Twin.Brain.Episodes.Episode> Episodes => Set<Twin.Brain.Episodes.Episode>();
     public DbSet<Twin.Brain.Persona.TwinTestRound> TwinTestRounds => Set<Twin.Brain.Persona.TwinTestRound>();
@@ -203,6 +204,12 @@ public sealed class TwinDbContext(DbContextOptions<TwinDbContext> options) : DbC
         {
             e.HasIndex(m => new { m.ConversationId, m.Sequence }).IsUnique();
             e.Property(m => m.ContentJson).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<Twin.Brain.Usage.TurnUsage>(e =>
+        {
+            e.Property(u => u.Model).HasMaxLength(200);
+            e.Property(u => u.CostUsd).HasPrecision(12, 6);
+            e.HasIndex(u => u.At);
         });
         modelBuilder.Entity<PendingAction>(e =>
         {

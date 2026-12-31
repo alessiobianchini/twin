@@ -171,6 +171,8 @@ public sealed class AgentService(
     {
         // Waits while another turn of this conversation is running: sequences and tool calls must not interleave.
         using var turnLock = await locks.AcquireAsync(conversationId, cancellationToken);
+        var started = time.GetTimestamp();
+        var usage = new Twin.Brain.Usage.UsageCounter();
         turn.ResetForTurn();
         turn.ConversationId = conversationId;
         turn.UserText = recall ? userText : "";
@@ -255,7 +257,7 @@ public sealed class AgentService(
         {
             try
             {
-                reply = await RunLocalTurnAsync(conversationId, conversation, dispatcher, personaText, sequence, pending, picture, cancellationToken);
+                reply = await RunLocalTurnAsync(conversationId, conversation, dispatcher, personaText, sequence, pending, picture, usage, cancellationToken);
             }
             catch (System.ClientModel.ClientResultException ex) when (picture is not null && ex.Status is 400 or 413 or 415 or 422 or 500 or 501)
             {
@@ -296,6 +298,8 @@ public sealed class AgentService(
             logger.LogInformation(
                 "Model call {Iteration}: stop {StopReason}, input {InputTokens}, cache read {CacheRead}, output {OutputTokens}",
                 iteration, response.StopReason?.Raw(), response.Usage.InputTokens, response.Usage.CacheReadInputTokens, response.Usage.OutputTokens);
+
+            usage.Add(response.Model.Raw(), response.Usage.InputTokens, response.Usage.CacheCreationInputTokens ?? 0, response.Usage.CacheReadInputTokens ?? 0, response.Usage.OutputTokens);
 
             var stopReason = response.StopReason?.Raw();
             var toolUses = new List<BetaToolUseBlock>();
@@ -348,6 +352,12 @@ public sealed class AgentService(
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        if (usage.Finish(time.GetUtcNow(), time.GetElapsedTime(started)) is { } used)
+        {
+            db.TurnUsages.Add(used);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         // After the reply, off the request path: a job lost here costs a fact, never an answer.
         if (recall && extraction is not null && FactExtraction.ShouldExtract(userText))
         {
@@ -392,6 +402,7 @@ public sealed class AgentService(
         int sequence,
         List<PendingActionDto> pending,
         KeptPicture? picture,
+        Twin.Brain.Usage.UsageCounter usage,
         CancellationToken cancellationToken)
     {
         var stored = Picture.Attach(await db.Messages
@@ -418,7 +429,12 @@ public sealed class AgentService(
             _options.MaxIterations, _options.MaxTokens, ct,
             // Only a client that listens (the streamed endpoint) gets the text as it is written.
             turn.Progress is null ? null : piece => turn.ReportAsync(new TurnEvent("text", Payload: new { text = piece })),
-            noAnswer),
+            noAnswer,
+            used =>
+            {
+                var cached = used.CachedInputTokenCount ?? 0;
+                usage.Add(localFallback.Model, (used.InputTokenCount ?? 0) - cached, 0, cached, used.OutputTokenCount ?? 0);
+            }),
             new LocalTurnResult($"The local model did not finish within {budget.TotalSeconds:0} seconds, so I stopped. Try again, or ask for something smaller.", []),
             cancellationToken);
 
