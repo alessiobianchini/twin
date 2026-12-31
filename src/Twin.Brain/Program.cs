@@ -145,6 +145,17 @@ if (builder.Configuration.GetSection($"{McpOptions.Section}:{nameof(McpOptions.S
     builder.Services.AddScoped<ITwinTool, Twin.Brain.Documents.ReadAttachmentTool>(); // the accounts server fetches the file
 }
 
+// Web search. Off unless WebSearch:Enabled: the words searched leave the machine.
+var webSearch = builder.Configuration.GetSection(Twin.Brain.Web.WebSearchOptions.Section);
+builder.Services.Configure<Twin.Brain.Web.WebSearchOptions>(webSearch);
+if (webSearch.GetValue<bool>(nameof(Twin.Brain.Web.WebSearchOptions.Enabled)))
+{
+#pragma warning disable EXTEXP0001
+    builder.Services.AddHttpClient(Twin.Brain.Web.SearchWebTool.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20)).RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+    builder.Services.AddSingleton<ITwinTool, Twin.Brain.Web.SearchWebTool>();
+}
+
 builder.Services.AddScoped<ITwinTool, ForgetTool>();
 builder.Services.AddScoped<ITwinTool, SupersedeFactTool>();
 builder.Services.AddScoped<ITwinTool, RestoreMemoryTool>();
@@ -370,6 +381,16 @@ api.MapGet("/status", async (TwinDbContext db, IOptions<TwinOptions> twin, IOpti
             true => Task.FromResult("answering"),
             false => throw new InvalidOperationException("not answering: recall is paused"),
             _ => Task.FromResult("not checked yet"),
+        }, limit, ct));
+    }
+
+    if (services.GetRequiredService<IOptions<Twin.Brain.Web.WebSearchOptions>>().Value is { Enabled: true } search)
+    {
+        probes.Add(DependencyCheck.RunAsync("web search", async c =>
+        {
+            using var response = await http.CreateClient(Twin.Brain.Web.SearchWebTool.HttpClientName).GetAsync(search.Endpoint.TrimEnd('/') + "/healthz", c);
+            response.EnsureSuccessStatusCode();
+            return "answering";
         }, limit, ct));
     }
 

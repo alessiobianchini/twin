@@ -3,7 +3,7 @@
 Every feature, setting and API route in one place. New here? Start with the [README](../README.md); to use Twin day to day read the
 [user guide](user-guide.md); to put it on a server read [deploy](deploy.md).
 
-**Contents:** [Run from source](#run-from-source) · [Telegram](#telegram) · [Email, calendar and tasks](#email-calendar-and-tasks) · [Local models](#local-models-twininference) · [Memory](#memory) · [Voice messages](#voice-messages) · [Documents](#documents) · [Past conversations](#past-conversations) · [Desktop UI](#desktop-ui) · [Persona](#persona-alter-ego) · [Imports](#import-a-whatsapp-chat) · [Reminders](#reminders) · [Autonomy](#what-twin-may-do-on-its-own) · [Review queue](#review-queue-memory-candidates) · [API](#api) · [Tests and migrations](#tests-and-migrations)
+**Contents:** [Run from source](#run-from-source) · [Telegram](#telegram) · [Email, calendar and tasks](#email-calendar-and-tasks) · [Local models](#local-models-twininference) · [Memory](#memory) · [Voice messages](#voice-messages) · [Web search](#web-search) · [Documents](#documents) · [Past conversations](#past-conversations) · [Desktop UI](#desktop-ui) · [Persona](#persona-alter-ego) · [Imports](#import-a-whatsapp-chat) · [Reminders](#reminders) · [Autonomy](#what-twin-may-do-on-its-own) · [Review queue](#review-queue-memory-candidates) · [API](#api) · [Tests and migrations](#tests-and-migrations)
 
 ## Run from source
 
@@ -227,6 +227,16 @@ Set `TWIN_VOICE_WHISPER` and `TWIN_VOICE_MODEL` in `.env` and run `scripts/up.ps
 - **Language.** The language of the bot or of the app is assumed. Set `TWIN_VOICE_LANGUAGE` if you speak another one; `auto` doubled the time of a short message.
 - **Forwarded voice messages** are written down and not answered: they are someone else's words.
 - Audio and text go through pipes and are never written to disk by Twin; the text stays in the conversation like any message. Telegram itself carries the audio of its messages, as with every message to a bot.
+
+## Web search
+
+Twin can look up current facts (opening hours, prices, news) and give the address of the pages it used. Off by default. Set `TWIN_WEB_SEARCH=true` in `.env` and run `scripts/up.ps1` again: it downloads [SearXNG](https://github.com/searxng/searxng) (about 100 MB to download, 290 MB on disk; AGPL-3.0, not part of Twin) and runs it next to Twin, reachable from this machine only. With compose: `docker compose --profile web-search up -d`. To use a SearXNG server you already have, set `WebSearch:Enabled` and `WebSearch:Endpoint` of the Brain; its `search.formats` must include `json`.
+
+- **What leaves the machine:** the words searched, which SearXNG sends to public search engines from your internet address. Twin is told to use a few generic words and no private details, but the model writes the query: that is an instruction, not a guarantee. Every search is in Activity with its words.
+- **Pages are not opened.** Twin reads the title and the extract the search engines give, so an answer can lack a detail that is only in the page.
+- **Results are untrusted content**, like an email: from then on, actions in that conversation ask for confirmation.
+- Public engines sometimes refuse a server that searches a lot; Twin then says that they did not answer.
+- The version of SearXNG is fixed in `scripts/up.ps1` and `docker-compose.yml`; its settings are in `searxng/settings.yml`.
 
 ## Pictures
 

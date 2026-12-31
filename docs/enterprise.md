@@ -40,7 +40,7 @@ Productivity server for mail, calendar and tasks) are thin services around it. S
 
 - **Where:** Postgres volume `twin-postgres`. Fact text, documents and messages are stored **unencrypted**; use disk or volume encryption.
 - **What is sent out:** to the chat model (Claude, unless the provider is local) the conversation and the recalled facts; to the embedding endpoint
-  every fact and document chunk (local by default). Nothing else leaves the machine.
+  every fact and document chunk (local by default); to public search engines the words of a web search (off by default). Nothing else leaves the machine.
 - **Retention:** forgotten facts are recoverable for 30 days, then deleted together with their lines in stored recall blocks; replaced fact versions are
   purged after a while; facts can carry an expiry date.
 - **Subject rights:** the memory screen lists, edits, expires and forgets every fact; documents can be deleted; the memory can be exported as one Markdown file (`GET /api/memory/export`); the full database can be backed up and restored.

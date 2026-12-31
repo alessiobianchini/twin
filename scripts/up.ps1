@@ -77,6 +77,7 @@ if ($Compose -and -not $hasCompose) { Fail "$rt has no compose provider." }
 if ($hasCompose -and -not $Container) {
   $args = @('compose')
   if (Setting 'TELEGRAM_BOT_TOKEN') { $args += @('--profile', 'telegram') }
+  if ((Setting 'TWIN_WEB_SEARCH') -eq 'true') { $args += @('--profile', 'web-search') }
   $args += @('up', '-d'); if (-not $NoBuild) { $args += '--build' }
   & $rt @args
   if ($LASTEXITCODE -ne 0) { Fail 'compose up failed.' }
@@ -123,6 +124,16 @@ if (Exists 'container' 'twin-productivity') { & $rt rm -f twin-productivity | Ou
   -e "Productivity__Google__RedirectUri=$(Setting 'GOOGLE_REDIRECT_URI' 'http://localhost:8081/oauth/google/callback')" -p 127.0.0.1:8081:8080 twin-productivity | Out-Null
 if ($LASTEXITCODE -ne 0) { Fail 'could not start the productivity server (is port 8081 free?).' }
 
+# The search server keeps nothing: it is made again each time, so new settings are picked up.
+if (Exists 'container' 'twin-searxng') { & $rt rm -f twin-searxng | Out-Null }
+$webSearch = (Setting 'TWIN_WEB_SEARCH') -eq 'true'
+if ($webSearch) {
+  & $rt run -d --name twin-searxng --network twin --restart unless-stopped --security-opt no-new-privileges --cap-drop ALL `
+    -e "SEARXNG_SECRET=$([guid]::NewGuid().ToString('N'))" -v "$(Join-Path $root 'searxng/settings.yml'):/etc/searxng/settings.yml:ro" `
+    -p 127.0.0.1:8082:8080 docker.io/searxng/searxng:2026.12.29-66aa12c6f | Out-Null
+  if ($LASTEXITCODE -ne 0) { Write-Host 'The search server did not start (is port 8082 free?): Twin works without web search.' -ForegroundColor Yellow }
+}
+
 # Brain settings shared by both modes. Names follow docker-compose.yml.
 $brain = [ordered]@{
   'Twin__ApiKey'                       = Setting 'TWIN_API_KEY'
@@ -140,6 +151,8 @@ $brain = [ordered]@{
   'Browser__NoSandbox'                 = Setting 'TWIN_BROWSER_NO_SANDBOX' $(if ($Container) { 'true' } else { 'false' })
   'Ocr__Path'                          = Setting 'TWIN_OCR_PATH'
   'Ocr__Languages'                     = Setting 'TWIN_OCR_LANGUAGES' 'eng'
+  'WebSearch__Enabled'                 = if ($webSearch) { 'true' } else { 'false' }
+  'WebSearch__Endpoint'                = if ($Container) { 'http://twin-searxng:8080' } else { 'http://127.0.0.1:8082' }
   'Twin__LocalModel__Provider'         = Setting 'LOCAL_MODEL_PROVIDER' 'None'
   'Twin__LocalModel__Endpoint'         = Setting 'LOCAL_MODEL_ENDPOINT' 'http://localhost/v1'
   'Twin__LocalModel__Model'            = Setting 'LOCAL_MODEL' 'none'

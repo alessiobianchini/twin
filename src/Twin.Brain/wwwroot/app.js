@@ -192,9 +192,13 @@ function renderEmptyChat() {
   if ($('log').children.length) return;
   $('log').append(h('div', { class: 'empty' }, h('img', { src: '/icon.svg', alt: '' }), h('p', {}, t('chat.tagline')), h('p', { class: 'hint' }, t('chat.hint'))));
 }
+/* Web addresses in an answer can be opened. The address itself is what is shown, so a link cannot pretend to be another one. */
+function withLinks(text) {
+  return text.split(/(https?:\/\/[^\s<>"'`*]*[^\s<>"'`*.,;:!?)\]])/).map((part, i) => i % 2 ? h('a', { href: part, target: '_blank', rel: 'noopener noreferrer' }, part) : part);
+}
 function addMsg(who, text, extra) {
   $('log').querySelector('.empty')?.remove();
-  const m = h('div', { class: 'msg ' + who + (extra ? ' ' + extra : '') }, text);
+  const m = h('div', { class: 'msg ' + who + (extra ? ' ' + extra : '') }, who === 'twin' ? withLinks(text) : text);
   $('log').append(m); $('log').scrollTop = $('log').scrollHeight; return m;
 }
 

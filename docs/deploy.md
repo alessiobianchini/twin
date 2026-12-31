@@ -33,6 +33,7 @@ Podman works too (`podman compose`). Add the optional services with profiles:
 
 ```bash
 docker compose --profile telegram up -d            # needs TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_CHAT_IDS
+docker compose --profile web-search up -d          # needs TWIN_WEB_SEARCH=true (see docs/reference.md)
 docker compose --profile local-models up -d        # needs ONNX models in ./models (see docs/reference.md)
 ```
 
