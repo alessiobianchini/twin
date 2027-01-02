@@ -84,7 +84,7 @@ One Brain owns the conversation, the memory and the rules. Channels and tools ar
 |---|---|
 | `src/Twin.Brain` | Agent loop, tool policy, memory, persona, audit log, REST API and the desktop UI |
 | `src/Channels` | Telegram bot and command line |
-| `src/Mcp/Twin.Mcp.Productivity` | MCP server for email, calendar and tasks (Microsoft and Google) |
+| `src/Mcp/Twin.Mcp.Productivity` | MCP server for email, calendar and tasks (Microsoft, Google and CalDAV/iCloud) |
 | `src/Twin.Inference` | Optional local ONNX models behind an OpenAI-compatible API |
 | `src/Twin.AppHost` | Aspire orchestration for development |
 

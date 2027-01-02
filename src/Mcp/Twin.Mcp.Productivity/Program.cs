@@ -2,6 +2,7 @@
 using System.Text;
 using Twin.Contracts;
 using Twin.Mcp.Productivity;
+using Twin.Mcp.Productivity.CalDav;
 using Twin.Mcp.Productivity.Data;
 using Twin.Mcp.Productivity.Google;
 using Twin.Mcp.Productivity.Microsoft;
@@ -19,6 +20,12 @@ builder.Services.AddOptions<ProductivityOptions>()
     .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "Productivity:ApiKey is required.")
     .Validate(o => ApiKeyRules.IsStrong(o.ApiKey), "Productivity:ApiKey: " + ApiKeyRules.Message)
     .Validate(o => !string.IsNullOrWhiteSpace(o.TokenEncryptionKey), "Productivity:TokenEncryptionKey is required.")
+    .Validate(o => o.CalDav.All(c => System.Text.RegularExpressions.Regex.IsMatch(c.Name.Trim(), "^[a-z0-9-]{1,32}$")),
+        "Productivity:CalDav: each Name must be 1-32 characters of lowercase letters, digits or '-'.")
+    .Validate(o => o.CalDav.Select(c => c.Name.Trim().ToLowerInvariant()).Distinct().Count() == o.CalDav.Count,
+        "Productivity:CalDav: the account names must be unique.")
+    .Validate(o => o.CalDav.All(c => !string.IsNullOrWhiteSpace(c.Url) && !string.IsNullOrWhiteSpace(c.Username) && !string.IsNullOrWhiteSpace(c.Password)),
+        "Productivity:CalDav: each account needs Url, Username and Password.")
     .ValidateOnStart();
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -28,6 +35,9 @@ builder.Services.AddSingleton<MicrosoftAccounts>();
 builder.Services.AddSingleton<OAuthStateStore>();
 builder.Services.AddSingleton<DbGoogleDataStore>();
 builder.Services.AddSingleton<GoogleAccounts>();
+builder.Services.AddSingleton<CalDavAccounts>();
+builder.Services.AddHttpClient(CalDavAccounts.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(60))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IAccountRegistry, AccountRegistry>();
 
 builder.Services.AddMcpServer()
