@@ -69,8 +69,8 @@ If Twin is off at 07:30 or the model does not answer, the brief is sent as soon 
 
 ## Email, calendar and tasks
 
-The Productivity MCP server works with any number of Microsoft accounts (Outlook.com, Microsoft 365) and Google accounts (Gmail, Calendar, Tasks).
-Each provider is optional: configure only the ones you use. Both need the token encryption key:
+The Productivity MCP server works with any number of Microsoft accounts (Outlook.com, Microsoft 365) and Google accounts (Gmail, Calendar, Tasks), plus calendar and reminder accounts over CalDAV (iCloud and any standard CalDAV server).
+Each provider is optional: configure only the ones you use. Microsoft and Google need the token encryption key:
 
 ```powershell
 $bytes = New-Object byte[] 32
@@ -116,6 +116,24 @@ Google does not allow Gmail or Calendar scopes in the device code flow, so the s
 3. In the app, open **Status → Linked accounts**, type a name and press **Link a Google account** (or ask Twin: *link my Google account as "gmail"*).
    The sign-in opens in a new tab and the list refreshes when you come back. The link must be opened **in a browser on the machine that runs Twin**: Google sends you back to `http://localhost:5283/oauth/google/callback` (port 8081 with compose or `scripts/up.ps1`, where the client goes in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`).
    On a homelab or cloud host, set `Productivity:Google:RedirectUri` (`GOOGLE_REDIRECT_URI`) to an address your browser can reach (for example over Tailscale) and use a "Web application" OAuth client with that redirect URI.
+
+### CalDAV accounts (iCloud and other servers)
+
+CalDAV gives Twin a read/write **calendar** and **reminders** (there is no email) on iCloud, and on any standard CalDAV server such as Fastmail or Nextcloud. Reminders appear as tasks. Unlike the other providers, a CalDAV account is not linked from the chat: its address and app-specific password stay in configuration, so they never pass through a message or the model.
+
+1. For iCloud, create an **app-specific password** at [appleid.apple.com](https://appleid.apple.com) (Sign-In and Security → App-Specific Passwords). A work or school account may forbid this.
+2. Set the account (the URL is optional and defaults to iCloud):
+
+   ```powershell
+   dotnet user-secrets set "Parameters:caldav-name" "icloud" --project src/Twin.AppHost
+   dotnet user-secrets set "Parameters:caldav-username" "<your Apple ID email>" --project src/Twin.AppHost
+   dotnet user-secrets set "Parameters:caldav-password" "<app-specific password>" --project src/Twin.AppHost
+   # another server: dotnet user-secrets set "Parameters:caldav-url" "https://caldav.example.com" --project src/Twin.AppHost
+   ```
+
+3. Restart Twin and ask *which accounts do you have?*: the CalDAV account is listed, and its events join `list_events` and its reminders `list_tasks`.
+
+`create_event`, `move_event`, `cancel_event`, `create_task`, `complete_task` and `update_task` work as for the other providers; all-day, recurring and shared events are read but left to the calendar app. New events and reminders go to the account's first writable calendar and reminder list. The app-specific password is never shown, and calendar contents are not logged. When the password is wrong or expired, Twin says to renew it in the configuration. CalDAV is tested with a fake server only, not yet with a real account. More than one CalDAV account can be added directly under `Productivity:CalDav` in the service's configuration.
 
 ## Local models (Twin.Inference)
 

@@ -30,7 +30,8 @@ public class AccountRegistryTests
         db.TokenCaches.Add(new TokenCacheEntry { Key = "google:gmail", Data = [1], UpdatedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
 
-        var accounts = await new AccountRegistry(db, null!, null!).ListAsync(CancellationToken.None);
+        var noCalDav = new CalDav.CalDavAccounts(null!, global::Microsoft.Extensions.Options.Options.Create(new ProductivityOptions()));
+        var accounts = await new AccountRegistry(db, null!, null!, noCalDav).ListAsync(CancellationToken.None);
 
         Assert.Equal([("casa", true), ("gmail", false), ("work", false)], accounts.Select(a => (a.Name, a.SignInExpired)));
     });

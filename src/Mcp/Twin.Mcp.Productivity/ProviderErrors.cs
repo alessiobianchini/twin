@@ -3,6 +3,7 @@ using Azure.Identity;
 using Google;
 using Google.Apis.Auth.OAuth2.Responses;
 using Microsoft.Kiota.Abstractions;
+using Twin.Mcp.Productivity.CalDav;
 
 namespace Twin.Mcp.Productivity;
 
@@ -21,6 +22,9 @@ public static class ProviderErrors
         AuthenticationRequiredException =>
             $"The Microsoft sign-in of '{account}' expired, was revoked or lacks a permission. " +
             $"The user must link the Microsoft account again with the same name, '{account}': they can ask Twin for it in the chat.",
+        CalDavException { Status: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } =>
+            $"The CalDAV server did not accept the sign-in of '{account}'. Check the user name and the app-specific password in Twin's configuration; " +
+            "for iCloud, create a new app-specific password at appleid.apple.com and put it in the configuration.",
         _ => null,
     };
 
@@ -29,6 +33,8 @@ public static class ProviderErrors
     {
         GoogleApiException google => Refused(account, (int)google.HttpStatusCode),
         ApiException graph => Refused(account, graph.ResponseStatusCode),
+        CalDavException { Status: { } status } => Refused(account, (int)status),
+        CalDavException caldav => caldav.Message,
         HttpRequestException => $"Twin could not reach the provider of '{account}': there may be a network problem.",
         _ => $"Twin failed while handling the request for '{account}'. This is a fault in Twin, not in the account or its provider: say so, and that the details are in the log of the accounts server.",
     };

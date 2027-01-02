@@ -17,6 +17,7 @@ Where Twin is and what comes next. Work is tracked as [issues](https://github.co
 - **Memory:** facts with provenance, expiry and history; review queue; duplicates; past conversations; documents (Markdown, text, Word, PDF).
 - **Import:** pasted text, chat exports (Claude, ChatGPT, Telegram, WhatsApp), public profile pages, sent mail (Gmail and Microsoft, scope and caps; Microsoft tested with fakes only).
 - **Google:** calendar (read, create and move events), mail (list, search, read, draft, send) and tasks, each run with a real account ([#3](https://github.com/alessiobianchini/twin/issues/3)).
+- **Apple / CalDAV:** calendar and reminders on iCloud, or any standard CalDAV server, read and write. The app-specific password stays in configuration, never in the chat (tested with a fake server only).
 - **Web:** search through a self-hosted SearXNG, and reading the pages found or written by the user (off by default).
 - **Persona:** versioned profile, interview, style learned from a chat, corrections, Twin test.
 - **Autonomy:** per-tool rules, daily digest, undo, and a page with everything Twin did.

@@ -34,6 +34,21 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["Parameters:google-client-i
         .WithEnvironment("Productivity__Google__ClientSecret", builder.AddParameter("google-client-secret", secret: true));
 }
 
+// One CalDAV account (iCloud by default). The app-specific password is a secret parameter, never in the chat.
+// The URL is optional and falls back to iCloud; more accounts can be added straight in the service's configuration.
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Parameters:caldav-username"]))
+{
+    productivity
+        .WithEnvironment("Productivity__CalDav__0__Name", builder.AddParameter("caldav-name"))
+        .WithEnvironment("Productivity__CalDav__0__Username", builder.AddParameter("caldav-username"))
+        .WithEnvironment("Productivity__CalDav__0__Password", builder.AddParameter("caldav-password", secret: true));
+
+    if (!string.IsNullOrWhiteSpace(builder.Configuration["Parameters:caldav-url"]))
+    {
+        productivity.WithEnvironment("Productivity__CalDav__0__Url", builder.AddParameter("caldav-url"));
+    }
+}
+
 // Local ONNX models (ADR-0002): embeddings for the memory. Without a model folder it starts and answers 503.
 // The Brain calls Inference with its own key when Parameters:inference-api-key is set, so the channel credential
 // does not open the Inference service. Without it the shared key is used and the Brain logs a warning.
